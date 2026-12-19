@@ -3,6 +3,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import type { Doc } from '@/lib/documents';
+import type { Lead, Outreach } from '@/lib/leads';
 import type { Payment, RunningCost } from '@/lib/money';
 import type { Client, Project } from '@/lib/projects';
 import type { Area, Member, Profile, Workspace } from '@/lib/workspaces';
@@ -107,6 +109,9 @@ export type WorkspacesSlice = {
   projects: Project[];
   payments: Payment[];
   costs: RunningCost[];
+  leads: Lead[];
+  outreach: Outreach[];
+  documents: Doc[];
 };
 
 export const EMPTY_DIRECTORY: WorkspacesSlice = {
@@ -118,6 +123,9 @@ export const EMPTY_DIRECTORY: WorkspacesSlice = {
   projects: [],
   payments: [],
   costs: [],
+  leads: [],
+  outreach: [],
+  documents: [],
 };
 
 // === App-wide state ===

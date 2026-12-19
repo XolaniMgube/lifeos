@@ -28,7 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       {mounted && <Header />}
-      <div className="flex md:pl-3">
+      <div className="flex md:pl-3 print:block print:p-0">
         {mounted && <Sidebar />}
         <main id="content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
           {ready ? (

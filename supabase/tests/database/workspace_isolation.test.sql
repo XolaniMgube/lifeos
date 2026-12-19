@@ -70,6 +70,14 @@ insert into payments (id, user_id, workspace_id, project_id, amount) values
   ('40000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', pg_temp.id('personal'), null, 200);
 insert into running_costs (user_id, workspace_id, name, amount)
   values ('10000000-0000-0000-0000-000000000001', pg_temp.id('biz'), 'Tap Hosting', 10);
+insert into leads (id, user_id, workspace_id, name, email) values
+  ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', pg_temp.id('biz'), 'Tap Lead', 'lead@example.test'),
+  ('50000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', pg_temp.id('personal'), 'Private Lead', null);
+insert into outreach (user_id, workspace_id, lead_id, business, kind, sent_on)
+  values ('10000000-0000-0000-0000-000000000001', pg_temp.id('biz'), '50000000-0000-0000-0000-000000000001', 'Tap Lead', 'first', '2026-01-05');
+insert into documents (id, user_id, workspace_id, name, body) values
+  ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', pg_temp.id('biz'), 'Tap Prices', 'R1'),
+  ('60000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', pg_temp.id('personal'), 'Private Diary', 'secret');
 
 -- ── Business member vs. the owner's personal data ────────────
 select pg_temp.login(2);
@@ -134,6 +142,40 @@ select throws_ok($$ insert into payments (user_id, workspace_id, amount)
   values ('10000000-0000-0000-0000-000000000002', pg_temp.id('biz'), 1) $$, '42501', null, 'member cannot record payments');
 select throws_ok($$ insert into running_costs (user_id, workspace_id, name)
   values ('10000000-0000-0000-0000-000000000002', pg_temp.id('biz'), 'x') $$, '42501', null, 'member cannot add running costs');
+select is((select count(*)::int from leads), 1, 'member sees only the business lead');
+select is((select count(*)::int from outreach), 1, 'member sees the emails sent');
+select isnt_empty($$ update leads set stage = 'emailed' where id = '50000000-0000-0000-0000-000000000001' returning id $$, 'member can update a lead');
+select lives_ok($$ insert into outreach (user_id, workspace_id, lead_id, business, kind, sent_on)
+  values ('10000000-0000-0000-0000-000000000002', pg_temp.id('biz'), '50000000-0000-0000-0000-000000000001', 'Tap Lead', 'follow_up', '2026-01-12') $$,
+  'member can log an email');
+select throws_ok($$ insert into outreach (user_id, workspace_id, lead_id, business, kind, sent_on)
+  values ('10000000-0000-0000-0000-000000000002', pg_temp.id('biz'), '50000000-0000-0000-0000-000000000001', 'Tap Lead', 'follow_up', '2026-01-12') $$,
+  '23505', null, 'one email per lead per day');
+select throws_ok($$ insert into outreach (user_id, workspace_id, lead_id, business, kind, sent_on)
+  values ('10000000-0000-0000-0000-000000000001', pg_temp.id('biz'), '50000000-0000-0000-0000-000000000001', 'Tap Lead', 'follow_up', '2026-01-13') $$,
+  '42501', null, 'member cannot log an email as someone else');
+select throws_ok($$ insert into outreach (user_id, workspace_id, lead_id, business, kind, sent_on)
+  values ('10000000-0000-0000-0000-000000000002', pg_temp.id('biz'), '50000000-0000-0000-0000-000000000002', 'x', 'first', '2026-01-13') $$,
+  '42501', null, 'member cannot log an email to a lead they cannot see');
+select throws_ok($$ update outreach set sent_on = '2026-01-01' $$, '42501', null, 'the email log cannot be rewritten');
+select throws_ok($$ update leads set workspace_id = pg_temp.id('biz') $$, '42501', null, 'a lead cannot change workspace');
+select throws_ok($$ insert into leads (user_id, workspace_id, name, email)
+  values ('10000000-0000-0000-0000-000000000002', pg_temp.id('biz'), 'Copy', 'LEAD@example.test ') $$, '23505', null, 'the same address cannot be added twice');
+select is_empty($$ delete from leads where id = '50000000-0000-0000-0000-000000000001' returning id $$, 'member cannot delete someone else''s lead');
+select is_empty($$ update workspaces set outreach_target = 5 where id = pg_temp.id('biz') returning id $$, 'member cannot change the email target');
+select is((select string_agg(name, ',') from documents), 'Tap Prices', 'member sees only the business document');
+select isnt_empty($$ update documents set body = 'R2' returning id $$, 'member can edit a document');
+select lives_ok($$ insert into documents (user_id, workspace_id, name)
+  values ('10000000-0000-0000-0000-000000000002', pg_temp.id('biz'), 'Member notes') $$, 'member can add a document');
+select throws_ok($$ insert into documents (user_id, workspace_id, name)
+  values ('10000000-0000-0000-0000-000000000002', pg_temp.id('personal'), 'x') $$, '42501', null, 'member cannot add a document to a workspace they are not in');
+select throws_ok($$ insert into documents (user_id, workspace_id, name)
+  values ('10000000-0000-0000-0000-000000000001', pg_temp.id('biz'), 'x') $$, '42501', null, 'member cannot add a document as someone else');
+select throws_ok($$ insert into documents (user_id, workspace_id, name)
+  values ('10000000-0000-0000-0000-000000000002', pg_temp.id('biz'), ' tap prices') $$, '23505', null, 'document names are unique in a workspace');
+select throws_ok($$ update documents set workspace_id = pg_temp.id('biz') $$, '42501', null, 'a document cannot change workspace');
+select is_empty($$ delete from documents where name = 'Tap Prices' returning id $$, 'member cannot delete someone else''s document');
+select isnt_empty($$ delete from documents where name = 'Member notes' returning id $$, 'member can delete their own document');
 insert into ids select 'member_personal', ensure_my_account();
 select throws_ok($$ update tasks set workspace_id = pg_temp.id('member_personal') where id = 'tap-biz' $$,
   '42501', null, 'member cannot move a business task into their own workspace');
@@ -163,9 +205,24 @@ select is_empty($$ update projects set name = 'x' returning id $$, 'viewer canno
 select throws_ok($$ insert into clients (user_id, workspace_id, name)
   values ('10000000-0000-0000-0000-000000000003', pg_temp.id('biz'), 'x') $$, '42501', null, 'viewer cannot add clients');
 select is((select count(*)::int from payments) + (select count(*)::int from running_costs), 0, 'viewer cannot see payments or running costs');
+select is((select count(*)::int from leads), 1, 'viewer can read leads');
+select is_empty($$ update leads set name = 'x' returning id $$, 'viewer cannot edit leads');
+select throws_ok($$ insert into outreach (user_id, workspace_id, lead_id, business, kind, sent_on)
+  values ('10000000-0000-0000-0000-000000000003', pg_temp.id('biz'), '50000000-0000-0000-0000-000000000001', 'x', 'first', '2026-02-02') $$,
+  '42501', null, 'viewer cannot log emails');
+select is((select count(*)::int from documents), 1, 'viewer can read documents');
+select is_empty($$ update documents set body = 'x' returning id $$, 'viewer cannot edit documents');
+select is_empty($$ delete from documents returning id $$, 'viewer cannot delete documents');
 
 -- ── Administrator ────────────────────────────────────────────
 select pg_temp.login(5);
+select isnt_empty($$ update workspaces set outreach_target = 5 where id = pg_temp.id('biz') returning id $$, 'admin can set the email target');
+select isnt_empty($$ update leads set opted_out_on = '2026-02-01' returning id $$, 'admin can record an opt-out');
+select throws_ok($$ insert into outreach (user_id, workspace_id, lead_id, business, kind, sent_on)
+  values ('10000000-0000-0000-0000-000000000005', pg_temp.id('biz'), '50000000-0000-0000-0000-000000000001', 'x', 'follow_up', '2026-02-02') $$,
+  '42501', null, 'nobody can log an email to someone who opted out');
+select is_empty($$ delete from leads returning id $$, 'a lead who opted out cannot be deleted');
+select isnt_empty($$ update leads set opted_out_on = null returning id $$, 'an opt-out recorded by mistake can be undone');
 select is((select sum(amount) from payments), 100.00, 'admin sees business payments, not personal ones');
 select is((select count(*)::int from running_costs), 1, 'admin sees running costs');
 select isnt_empty($$ update payments set received_on = '2026-03-01' returning id $$, 'admin can correct a payment');
@@ -195,10 +252,15 @@ select is((select count(*)::int from profiles where email like 'tap-%' and id <>
 select is((select count(*)::int from clients), 0, 'outsider sees no clients');
 select is((select count(*)::int from projects), 0, 'outsider sees no projects');
 select is((select count(*)::int from payments) + (select count(*)::int from running_costs), 0, 'outsider sees no payments or running costs');
+select is((select count(*)::int from leads) + (select count(*)::int from outreach), 0, 'outsider sees no leads or emails');
+select is((select count(*)::int from documents), 0, 'outsider sees no documents');
 select pg_temp.logout();
 set local role anon;
 select throws_ok('select * from public.clients', '42501', null, 'anonymous cannot read clients');
 select throws_ok('select * from public.projects', '42501', null, 'anonymous cannot read projects');
+select throws_ok('select * from public.leads', '42501', null, 'anonymous cannot read leads');
+select throws_ok('select * from public.outreach', '42501', null, 'anonymous cannot read the email log');
+select throws_ok('select * from public.documents', '42501', null, 'anonymous cannot read documents');
 select throws_ok('select * from public.payments', '42501', null, 'anonymous cannot read payments');
 select throws_ok('select * from public.running_costs', '42501', null, 'anonymous cannot read running costs');
 select throws_ok('select * from public.tasks', '42501', null, 'anonymous cannot read tasks');
@@ -227,6 +289,8 @@ select is((select client_id from projects where id = '30000000-0000-0000-0000-00
 delete from projects where id = '30000000-0000-0000-0000-000000000001';
 select is((select project_id from tasks where id = 'tap-biz'), null, 'deleting a project keeps its tasks');
 select is((select project_id from payments where id = '40000000-0000-0000-0000-000000000001'), null, 'deleting a project keeps its payments');
+delete from leads where id = '50000000-0000-0000-0000-000000000001';
+select is((select count(*)::int from outreach where business = 'Tap Lead' and lead_id is null), 2, 'deleting a lead keeps the record of emails sent');
 
 select pg_temp.logout();
 select * from finish();

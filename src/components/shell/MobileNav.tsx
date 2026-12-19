@@ -24,7 +24,7 @@ export function MobileNav() {
     <>
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-bg-surface px-2 pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-bg-surface px-2 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
         <Tab icon="today" label="My Day" href="/" active={pathname === '/'} />
         <Tab icon="tasks" label="Tasks" href="/tasks" active={pathname === '/tasks'} />

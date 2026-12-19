@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo } from 'react';
+import { OutreachCard } from '@/components/leads/OutreachCard';
 import { ProjectList } from '@/components/projects/ProjectList';
 import { CompletedChart } from '@/components/tasks/CompletedChart';
 import { InlineAdd } from '@/components/tasks/InlineAdd';
@@ -70,6 +71,7 @@ export default function WorkspaceOverview() {
         </div>
 
         <aside className="space-y-5">
+        <OutreachCard workspace={workspace} />
         {underway.length > 0 && (
           <section className="card overflow-hidden">
             <div className="flex items-baseline justify-between px-4 pb-2.5 pt-3.5">

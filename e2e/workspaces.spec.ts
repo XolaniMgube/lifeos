@@ -235,7 +235,7 @@ test('phone layout: no sideways scrolling, and tasks can be captured from the bo
   await page.getByRole('dialog').getByRole('button', { name: 'Today' }).click();
   await page.getByRole('button', { name: 'Add task' }).click();
   await expect(page.getByRole('region', { name: 'Start here' })).toBeVisible();
-  for (const path of ['/', '/tasks', '/settings', '/w/lumina-cube', '/w/lumina-cube/tasks', '/w/lumina-cube/areas', '/w/lumina-cube/projects', '/w/lumina-cube/clients', '/w/lumina-cube/money', '/w/lumina-cube/settings']) {
+  for (const path of ['/', '/tasks', '/settings', '/w/lumina-cube', '/w/lumina-cube/tasks', '/w/lumina-cube/areas', '/w/lumina-cube/projects', '/w/lumina-cube/clients', '/w/lumina-cube/leads', '/w/lumina-cube/money', '/w/lumina-cube/documents', '/w/lumina-cube/settings']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);

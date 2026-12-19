@@ -7,6 +7,9 @@ import * as db from '@/lib/db';
 import { animate } from '@/lib/animate';
 import { createPatchQueue, type QueueStatus } from '@/lib/patchQueue';
 import { withCompletion } from '@/lib/tasks';
+import { localDate } from '@/lib/dates';
+import { isChanged, type Doc } from '@/lib/documents';
+import { afterEmail, type Lead, type Outreach } from '@/lib/leads';
 import type { Payment, RunningCost } from '@/lib/money';
 import type { Client, Project } from '@/lib/projects';
 import type { Area, Role, WorkspaceColor, WorkspaceKind } from '@/lib/workspaces';
@@ -26,7 +29,8 @@ function report(status: QueueStatus) {
 const taskQueue = createPatchQueue<Partial<Task>>(db.tasksTable.update, report);
 const projectQueue = createPatchQueue<Partial<Project>>(db.projectsTable.update, report);
 const clientQueue = createPatchQueue<Partial<Client>>(db.clientsTable.update, report);
-const queues = [taskQueue, projectQueue, clientQueue];
+const leadQueue = createPatchQueue<Partial<Lead>>(db.leadsTable.update, report);
+const queues = [taskQueue, projectQueue, clientQueue, leadQueue];
 
 /** Runs a one-off change. Resolves to false, with the reason shown, if it fails. */
 async function attempt(change: () => Promise<void>): Promise<boolean> {
@@ -72,6 +76,9 @@ async function refresh() {
     projects: data.projects,
     payments: data.payments,
     costs: data.costs,
+    leads: data.leads,
+    outreach: data.outreach,
+    documents: data.documents,
   });
   store().tasks.hydrate(data.tasks);
   store().goals.hydrate(data.goals);
@@ -87,13 +94,19 @@ export function clearAll() {
   store().tasks.hydrate([]);
   store().goals.hydrate([]);
   store().gym.hydrate([]);
-  useUi.setState({ openTaskId: null, quickAdd: null, paletteOpen: false, toast: null, draggingTaskId: null, save: { state: 'idle' } });
+  useUi.setState({ openTaskId: null, quickAdd: null, paletteOpen: false, toast: null, drafts: {}, draggingTaskId: null, save: { state: 'idle' } });
 }
 
 export const flushEdits = async () => {
   await Promise.all(queues.map((queue) => queue.flushAll()));
 };
 export const hasUnsavedEdits = () => queues.some((queue) => queue.hasPending());
+/** Changed documents wait for their Save button, so leaving has to ask first. */
+export const hasUnsavedDrafts = () =>
+  directory().documents.some((d) => {
+    const draft = useUi.getState().drafts[d.id];
+    return draft && isChanged(draft, d);
+  });
 
 // ── Tasks ────────────────────────────────────────────────────
 
@@ -199,7 +212,154 @@ export function removeClient(id: string): Promise<boolean> {
     store().setDirectory({
       clients: directory().clients.filter((c) => c.id !== id),
       projects: directory().projects.map((p) => (p.clientId === id ? { ...p, clientId: undefined } : p)),
+      leads: directory().leads.map((l) => (l.clientId === id ? { ...l, clientId: undefined } : l)),
     });
+  });
+}
+
+// ── Leads ────────────────────────────────────────────────────
+
+export async function createLead(input: Pick<Lead, 'name' | 'workspaceId'> & Partial<Lead>): Promise<string | null> {
+  const lead: Lead = { id: crypto.randomUUID(), userId: store().userId!, stage: 'new', ...input };
+  const saved = await attempt(async () => {
+    await db.leadsTable.insert(lead);
+    store().setDirectory({ leads: [...directory().leads, lead] });
+  });
+  return saved ? lead.id : null;
+}
+
+const LEAD_DECISIONS = ['stage', 'priority', 'websiteStatus', 'emailConfidence', 'nextFollowUp', 'optedOutOn', 'clientId'];
+
+export function editLead(id: string, patch: Partial<Lead>) {
+  store().setDirectory({ leads: directory().leads.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
+  leadQueue.push(id, patch, isTyped(patch, LEAD_DECISIONS) ? 500 : 0);
+}
+
+/** The emails sent to it stay in the log. */
+export function removeLead(id: string): Promise<boolean> {
+  return attempt(async () => {
+    await db.leadsTable.remove(id);
+    leadQueue.drop(id);
+    store().setDirectory({
+      leads: directory().leads.filter((l) => l.id !== id),
+      outreach: directory().outreach.map((o) => (o.leadId === id ? { ...o, leadId: undefined } : o)),
+    });
+  });
+}
+
+/** For an email that was logged by mistake. */
+export const removeEmail = (entry: Outreach): Promise<boolean> =>
+  attempt(async () => {
+    await db.outreachTable.remove(entry.id);
+    store().setDirectory({ outreach: directory().outreach.filter((o) => o.id !== entry.id) });
+  });
+
+/** Counts an email that was sent, and moves the lead on. Can be undone. */
+export async function logEmail(lead: Lead, subject: string, sentOn: string): Promise<boolean> {
+  const { kind, patch } = afterEmail(lead, sentOn);
+  const entry: Outreach = {
+    id: crypto.randomUUID(),
+    workspaceId: lead.workspaceId,
+    userId: store().userId!,
+    leadId: lead.id,
+    business: lead.name,
+    kind,
+    subject: subject.trim() || undefined,
+    sentOn,
+  };
+  const saved = await attempt(async () => {
+    await db.outreachTable.insert(entry);
+    store().setDirectory({ outreach: [...directory().outreach, entry] });
+  });
+  if (!saved) return false;
+  editLead(lead.id, patch);
+  const before: Partial<Lead> = { stage: lead.stage, nextFollowUp: lead.nextFollowUp };
+  useUi.getState().setToast({
+    message: `Email to ${lead.name} counted`,
+    undo: () => void removeEmail(entry).then((removed) => removed && editLead(lead.id, before)),
+  });
+  return true;
+}
+
+/**
+ * Adds many leads at once. With `sentOn`, they and the `known` leads are also
+ * counted as emailed that day. If counting fails, the added leads stay, so
+ * trying again only has to count them.
+ */
+export async function addLeads(
+  workspaceId: string,
+  fresh: (Pick<Lead, 'name'> & Partial<Lead>)[],
+  known: Lead[],
+  sentOn?: string
+): Promise<boolean> {
+  const userId = store().userId!;
+  const added: Lead[] = fresh.map((fields) => ({ stage: 'new', ...fields, id: crypto.randomUUID(), workspaceId, userId }));
+  if (added.length) {
+    const saved = await attempt(async () => {
+      await db.leadsTable.insertMany(added);
+      store().setDirectory({ leads: [...directory().leads, ...added] });
+    });
+    if (!saved) return false;
+  }
+
+  const written = sentOn ? [...added, ...known] : [];
+  const entries: Outreach[] = written.map((lead) => ({
+    id: crypto.randomUUID(), workspaceId, userId, leadId: lead.id, business: lead.name, kind: 'first', sentOn: sentOn!,
+  }));
+  if (entries.length) {
+    const saved = await attempt(async () => {
+      await db.outreachTable.insertMany(entries);
+      store().setDirectory({ outreach: [...directory().outreach, ...entries] });
+    });
+    if (!saved) return false;
+    for (const lead of written) editLead(lead.id, afterEmail(lead, sentOn!).patch);
+  }
+
+  const addedIds = added.map((l) => l.id);
+  const entryIds = entries.map((o) => o.id);
+  useUi.getState().setToast({
+    message: [added.length && `${added.length} added`, entries.length && `${entries.length} counted as emailed`].filter(Boolean).join(', '),
+    undo: () =>
+      void attempt(async () => {
+        if (entryIds.length) await db.outreachTable.removeMany(entryIds);
+        store().setDirectory({ outreach: directory().outreach.filter((o) => !entryIds.includes(o.id)) });
+        for (const lead of known) if (sentOn) editLead(lead.id, { stage: lead.stage, nextFollowUp: lead.nextFollowUp });
+        if (!addedIds.length) return;
+        addedIds.forEach(leadQueue.drop);
+        await db.leadsTable.removeMany(addedIds);
+        store().setDirectory({ leads: directory().leads.filter((l) => !addedIds.includes(l.id)) });
+      }),
+  });
+  return true;
+}
+
+/** Copies the contact details into a new client and links the two. Returns the client's id. */
+export async function winLead(lead: Lead): Promise<string | null> {
+  const { name, workspaceId, contactPerson, email, phone, industry, location, website, notes } = lead;
+  const clientId = await createClient({
+    name, workspaceId, contactPerson, email, phone, industry, location, website, notes, source: 'Outreach', lastContact: localDate(),
+  });
+  if (clientId) editLead(lead.id, { stage: 'won', clientId, nextFollowUp: undefined });
+  return clientId;
+}
+
+// ── Documents ────────────────────────────────────────────────
+
+/** Returns the document as saved, or null if it could not be. */
+export async function saveDocument(doc: Doc): Promise<Doc | null> {
+  let saved: Doc | null = null;
+  await attempt(async () => {
+    saved = await db.saveDocument({ ...doc, name: doc.name.trim() });
+    store().setDirectory({ documents: [...directory().documents.filter((d) => d.id !== doc.id), saved] });
+  });
+  return saved;
+}
+
+export function removeDocument(id: string): Promise<boolean> {
+  return attempt(async () => {
+    await db.documentsTable.remove(id);
+    useUi.getState().setDraft(id, null);
+    store().setDirectory({ documents: directory().documents.filter((d) => d.id !== id) });
   });
 }
 

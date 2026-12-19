@@ -9,7 +9,11 @@ export function friendlyError(error: DbError): string {
   if (error.code === '42501' && /row-level security|permission denied/i.test(error.message)) {
     return 'You do not have permission to change this.';
   }
-  if (error.code === '23505' && /duplicate key/i.test(error.message)) return 'That name is already used here.';
+  if (error.code === '23505' && /duplicate key/i.test(error.message)) {
+    if (error.message.includes('leads_unique_email')) return 'Another lead already has this email address.';
+    if (error.message.includes('outreach_once_a_day')) return 'An email to this lead is already logged for that day.';
+    return 'That name is already used here.';
+  }
   if (/failed to fetch|networkerror|fetch failed|load failed/i.test(error.message)) {
     return 'Could not reach the server. Check your connection.';
   }

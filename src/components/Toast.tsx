@@ -16,7 +16,7 @@ export function Toast() {
   }, [toast, held, setToast]);
 
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 md:bottom-6">
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex print:hidden justify-center px-4 md:bottom-6">
       {toast && (
         <div
           onMouseEnter={() => setHeld(true)}

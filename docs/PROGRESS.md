@@ -1,7 +1,8 @@
 # Progress
 
 **Current state:** Phases 0 and 1 complete. Connected to the hosted Supabase project `life-os` with all migrations applied (19 December 2026).
-**In progress:** moving Lumina Cube's operations from Notion into the app, which replaces it. Tasks, clients, projects, payments and running costs are live. Leads are next.
+**In progress:** moving Lumina Cube's operations from Notion into the app, which replaces it. Tasks, clients, projects, payments, running costs, leads and documents are all in the hosted database. Next: a time estimate on tasks.
+**Live app:** Vercel, deployed from `main`. Its two Supabase settings are built in, so changing them needs a redeploy.
 
 ## Hosted database
 
@@ -43,9 +44,9 @@ One-time import; Notion then becomes an archive. No credentials are copied.
 | --- | --- | --- |
 | 1 Tasks | 12 new, 5 merged into existing ones | Done 19 December 2026 |
 | 2 Clients and projects | 13 clients, 15 projects | Done 19 December 2026 |
-| 3 Leads | 30 leads, follow-ups, email counter: 10 each weekday | Not started |
+| 3 Leads | 30 leads, follow-ups, email counter: 10 each weekday | Done 19 December 2026 |
 | 4 Payments and running costs | 1 payment, 9 subscriptions | Done 19 December 2026 |
-| 5 Documents | Price list, contracts checklist, security standard | Not started |
+| 5 Documents | Price list, contracts checklist, security standard | Done 19 December 2026 |
 
 ## Backlog
 
@@ -58,10 +59,9 @@ One-time import; Notion then becomes an archive. No credentials are copied.
 **Phase 5, review and learning.** Planning and review wizards with history; learning programs; habits and routines; notifications; reports.
 
 **Requested from the owner's December lists (19 December 2026), not started.**
-- Daily target with a resetting counter and history. First use: 10 outreach emails each weekday, rising to 100
 - Time estimate field on tasks. Nine imported tasks carry theirs in the notes as "Estimate: N hours" and should be moved across
 - To revisit: "Speaking" and "Reading" were not imported. They look like habits and need a frequency and an amount
-- Automated outreach email: needs consent, opt-out and contact history from the start (POPIA section 69). Legal advice first
+- Automated outreach email (the owner wants to send by hand for now), to raise the target from 10 to 100 a weekday. Leads already record opt-outs and every email sent. Still needs consent, opt-out and contact history from the start (POPIA section 69). Legal advice first
 
 **Later.** CRM, invoices, Google Calendar sync, AI-assisted planning.
 

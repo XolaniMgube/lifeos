@@ -65,6 +65,7 @@ function Details({ workspace, canManage }: { workspace: Workspace; canManage: bo
       </form>
       <ColorPicker value={workspace.color} disabled={!canManage} onChange={(color) => void editWorkspace(workspace.id, { color })} />
       <ClientsSwitch workspace={workspace} disabled={!canManage} />
+      {workspace.hasClients && <EmailTarget workspace={workspace} disabled={!canManage} />}
     </section>
   );
 }
@@ -88,9 +89,32 @@ function ClientsSwitch({ workspace, disabled }: { workspace: Workspace; disabled
       />
       <span>
         <span className="block text-sm font-medium">This workspace has clients</span>
-        <span className="block text-xs text-ink-tertiary">Adds a Clients page, and quotes and payment status to projects. Turning it off hides them; nothing is deleted.</span>
+        <span className="block text-xs text-ink-tertiary">Adds Clients, Leads and Money pages, and quotes and payment status to projects. Turning it off hides them; nothing is deleted.</span>
       </span>
     </label>
+  );
+}
+
+function EmailTarget({ workspace, disabled }: { workspace: Workspace; disabled: boolean }) {
+  const saved = workspace.outreachTarget ? String(workspace.outreachTarget) : '';
+  const [draft, setDraft] = useState(saved);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void editWorkspace(workspace.id, { outreachTarget: draft ? Number(draft) : undefined });
+      }}
+    >
+      <label htmlFor="ws-target" className="label">Emails to send each weekday</label>
+      <div className="flex gap-2">
+        <input
+          id="ws-target" type="number" min={1} max={1000} placeholder="No target" disabled={disabled}
+          value={draft} onChange={(e) => setDraft(e.target.value)} className="field !w-32"
+        />
+        {draft !== saved && <button type="submit" className="btn btn-primary">Save</button>}
+      </div>
+      <p className="mt-1 text-xs text-ink-tertiary">First emails and follow-ups both count. Leave it empty for no target.</p>
+    </form>
   );
 }
 

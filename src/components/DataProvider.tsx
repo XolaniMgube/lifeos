@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { createClient } from '@/lib/supabase';
-import { clearAll, flushEdits, hasUnsavedEdits, loadAll } from '@/store/actions';
+import { clearAll, flushEdits, hasUnsavedDrafts, hasUnsavedEdits, loadAll } from '@/store/actions';
 import { useStore } from '@/store/useStore';
 
 /** Loads the signed-in user's data and keeps it tied to the current session. */
@@ -34,7 +34,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (document.visibilityState === 'hidden') void flushEdits();
     };
     const onLeave = (event: BeforeUnloadEvent) => {
-      if (hasUnsavedEdits()) event.preventDefault();
+      if (hasUnsavedEdits() || hasUnsavedDrafts()) event.preventDefault();
     };
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('beforeunload', onLeave);

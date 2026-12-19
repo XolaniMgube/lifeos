@@ -9,10 +9,10 @@
 | State | `store/useStore.ts` (data), `store/useUi.ts` (panels, save status) | Each task is stored once; every screen is a filtered view of that list |
 | Changes | `store/actions.ts` | The only route for writing tasks, areas, workspaces and members |
 | Database mapping | `lib/db.ts` | The only file that knows column names |
-| Pure rules | `lib/tasks.ts`, `lib/workspaces.ts`, `lib/dates.ts`, `lib/patchQueue.ts` | Unit tested |
+| Pure rules | `lib/tasks.ts`, `lib/workspaces.ts`, `lib/dates.ts`, `lib/patchQueue.ts`, `lib/leads.ts`, `lib/leadPaste.ts`, `lib/markdown.ts` | Unit tested |
 | Shell | `components/shell` | Header, sidebar, phone navigation, search |
 
-Routes: `/` My Day, `/tasks` all my tasks, `/w/[workspace]` overview, `/w/[workspace]/tasks|projects|clients|money|areas|settings`, `/w/[workspace]/projects/[project]`, `/w/[workspace]/clients/[client]`, `/settings` account.
+Routes: `/` My Day, `/tasks` all my tasks, `/w/[workspace]` overview, `/w/[workspace]/tasks|projects|clients|leads|money|documents|areas|settings`, `/w/[workspace]/projects/[project]`, `/w/[workspace]/clients/[client]`, `/w/[workspace]/leads/[lead]`, `/w/[workspace]/documents/[document]`, `/settings` account.
 
 ## Data model
 
@@ -24,6 +24,9 @@ Routes: `/` My Day, `/tasks` all my tasks, `/w/[workspace]` overview, `/w/[works
 - **clients**: belong to one workspace. Shown only where `workspaces.has_clients` is on, as are quotes and payment status.
 - **payments**: one row per deposit, optionally for a project. Unknown details stay empty so the Money page can list them. The tax year is worked out from `received_on`, never stored.
 - **running_costs**: subscriptions and services. `amount` is per year when `billing` is `annual`, otherwise per month.
+- **leads**: businesses to approach. Names and email addresses are unique in a workspace. `client_id` is set when one becomes a client.
+- **outreach**: one row per email sent, at most one per lead per day. The daily count and history come from it; there is no stored counter. Rows are added or removed, never edited. `workspaces.outreach_target` is the weekday target.
+- **documents**: Markdown text with a category, version and review date. Names are unique in a workspace.
 - **profiles**: display name and email, visible to people who share a workspace.
 - **gym_sessions**: belong to a person, not a workspace.
 
@@ -32,7 +35,7 @@ Routes: `/` My Day, `/tasks` all my tasks, `/w/[workspace]` overview, `/w/[works
 | | Viewer | Member | Admin | Owner |
 | --- | --- | --- | --- | --- |
 | Read the workspace | ✓ | ✓ | ✓ | ✓ |
-| Create and edit tasks, goals, projects, clients | | ✓ | ✓ | ✓ |
+| Create and edit tasks, goals, projects, clients, leads, documents | | ✓ | ✓ | ✓ |
 | Delete, or move to another workspace | | own | ✓ | ✓ |
 | See and edit payments and running costs | | | ✓ | ✓ |
 | Manage areas, members, name | | | ✓ | ✓ |
@@ -53,8 +56,13 @@ Postgres enforces all of this; the interface only mirrors it. `supabase/tests/da
 9. **Native `<dialog>`, no component library.** It supplies focus trapping, Escape and focus return.
 10. **Fonts are bundled.** Fetching them from Google at build time broke both dev and production builds.
 11. **Clients are a workspace setting, not part of being a business.** Telkom is a business workspace where the owner is an employee, so client and money fields would only be in the way.
-12. **Code may be ahead of the hosted database.** If the payment tables are missing, `canSeeMoney` is false and the Money page is hidden. Remove this allowance (`readIfPresent`) once the migration is applied everywhere.
+12. **Code may be ahead of the hosted database.** If the documents table is missing, `hasDocuments` is false and the page is hidden. Remove this allowance (`readIfPresent`) once the migration is applied everywhere.
 13. **Payments are saved with a button, not while typing.** Half an amount is a wrong amount in a tax record. Deleting a project keeps its payments for the same reason.
+14. **An opt-out outlives everything.** While `opted_out_on` is set, Postgres refuses new outreach rows for that lead and refuses to delete it, so nobody is written to again by accident.
+15. **The app does not send email.** The owner sends by hand and records it, one by one or with a pasted list (`lib/leadPaste.ts`). Sending from the app needs legal advice on consent first (POPIA section 69).
+16. **Documents are saved as a whole, with a button.** The save names the version it started from (`updated_at`), and Postgres finds no row if a newer one exists. Autosaving a price list while someone rearranges it would publish half-finished text.
+17. **Markdown is read by `lib/markdown.ts`, not a package.** It covers what the documents use and produces data, never HTML, so text in a document cannot run anything.
+18. **Tailwind does not scan `src/lib`.** Patterns there were mistaken for class names and broke the development server's styles.
 
 ## Design system
 

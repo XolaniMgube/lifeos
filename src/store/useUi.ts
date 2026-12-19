@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { Doc } from '@/lib/documents';
 import type { QueueStatus } from '@/lib/patchQueue';
 
 export type Toast = { message: string; undo: () => void };
@@ -24,6 +25,9 @@ type UiState = {
   /** Confirms a one-click change and offers to reverse it. */
   toast: Toast | null;
   setToast: (toast: Toast | null) => void;
+  /** Documents being edited, by id. */
+  drafts: Record<string, Doc>;
+  setDraft: (id: string, draft: Doc | null) => void;
   draggingTaskId: string | null;
   setDraggingTask: (id: string | null) => void;
   save: QueueStatus | { state: 'idle' };
@@ -47,6 +51,14 @@ export const useUi = create<UiState>()(
       setNewWorkspaceOpen: (newWorkspaceOpen) => set({ newWorkspaceOpen }),
       toast: null,
       setToast: (toast) => set({ toast }),
+      drafts: {},
+      setDraft: (id, draft) =>
+        set((s) => {
+          const drafts = { ...s.drafts };
+          if (draft) drafts[id] = draft;
+          else delete drafts[id];
+          return { drafts };
+        }),
       draggingTaskId: null,
       setDraggingTask: (draggingTaskId) => set({ draggingTaskId }),
       save: { state: 'idle' },

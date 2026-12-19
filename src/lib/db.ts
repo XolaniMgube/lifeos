@@ -2,6 +2,8 @@
 
 import { createClient } from '@/lib/supabase';
 import { throwIfError } from '@/lib/errors';
+import type { Doc } from '@/lib/documents';
+import type { Lead, Outreach } from '@/lib/leads';
 import type { Payment, RunningCost } from '@/lib/money';
 import type { Client, Project } from '@/lib/projects';
 import type { Goal, SessionLog, Task } from '@/store/useStore';
@@ -55,7 +57,7 @@ const toGoal = (row: any): Goal => ({
   targetValue: row.target_value ?? undefined,
 });
 
-const toWorkspace = (row: any): Omit<Workspace, 'canSeeMoney'> => ({
+const toWorkspace = (row: any): Omit<Workspace, 'canSeeMoney' | 'hasDocuments'> => ({
   id: row.id,
   name: row.name,
   slug: row.slug,
@@ -65,6 +67,7 @@ const toWorkspace = (row: any): Omit<Workspace, 'canSeeMoney'> => ({
   timezone: row.timezone,
   isDefault: row.is_default,
   hasClients: row.has_clients,
+  outreachTarget: row.outreach_target ?? undefined,
   archivedAt: row.archived_at ?? undefined,
 });
 
@@ -204,6 +207,56 @@ const COST_COLUMNS: Record<keyof RunningCost, string> = {
   notes: 'notes',
 };
 
+const LEAD_COLUMNS: Record<keyof Lead, string> = {
+  id: 'id',
+  workspaceId: 'workspace_id',
+  userId: 'user_id',
+  name: 'name',
+  stage: 'stage',
+  priority: 'priority',
+  contactPerson: 'contact_person',
+  email: 'email',
+  emailConfidence: 'email_confidence',
+  phone: 'phone',
+  website: 'website',
+  websiteStatus: 'website_status',
+  socials: 'socials',
+  industry: 'industry',
+  location: 'location',
+  source: 'source',
+  pitch: 'pitch',
+  offer: 'offer',
+  services: 'services',
+  nextFollowUp: 'next_follow_up',
+  latestResponse: 'latest_response',
+  optedOutOn: 'opted_out_on',
+  clientId: 'client_id',
+  notes: 'notes',
+};
+
+const OUTREACH_COLUMNS: Record<keyof Outreach, string> = {
+  id: 'id',
+  workspaceId: 'workspace_id',
+  userId: 'user_id',
+  leadId: 'lead_id',
+  business: 'business',
+  kind: 'kind',
+  subject: 'subject',
+  sentOn: 'sent_on',
+};
+
+const DOC_COLUMNS: Record<keyof Doc, string> = {
+  id: 'id',
+  workspaceId: 'workspace_id',
+  userId: 'user_id',
+  name: 'name',
+  category: 'category',
+  version: 'version',
+  reviewedOn: 'reviewed_on',
+  body: 'body',
+  updatedAt: 'updated_at',
+};
+
 /** Only the keys present are sent; a key set to undefined clears its column. */
 function toRow<T extends object>(columns: Record<keyof T, string>, patch: Partial<T>): Record<string, unknown> {
   return Object.fromEntries((Object.keys(patch) as (keyof T)[]).map((key) => [columns[key], patch[key] ?? null]));
@@ -252,6 +305,9 @@ export type AppData = {
   projects: Project[];
   payments: Payment[];
   costs: RunningCost[];
+  leads: Lead[];
+  outreach: Outreach[];
+  documents: Doc[];
   tasks: Task[];
   goals: Goal[];
   sessions: SessionLog[];
@@ -263,15 +319,18 @@ export async function loadAppData(userId: string): Promise<AppData> {
   const account = await db.rpc('ensure_my_account');
   throwIfError(account.error);
 
-  const [workspaces, members, profiles, areas, clients, projects, payments, costs, tasks, goals, sessions] = await Promise.all([
+  const [workspaces, members, profiles, areas, clients, projects, payments, costs, leads, outreach, documents, tasks, goals, sessions] = await Promise.all([
     readAll((a, b) => db.from('workspaces').select('*').order('id').range(a, b)),
     readAll((a, b) => db.from('workspace_members').select('*').order('workspace_id').order('user_id').range(a, b)),
     readAll((a, b) => db.from('profiles').select('*').order('id').range(a, b)),
     readAll((a, b) => db.from('areas').select('*').order('sort_order').order('id').range(a, b)),
     readAll((a, b) => db.from('clients').select('*').order('name').order('id').range(a, b)),
     readAll((a, b) => db.from('projects').select('*').order('name').order('id').range(a, b)),
-    readIfPresent((a, b) => db.from('payments').select('*').order('received_on').order('id').range(a, b)),
-    readIfPresent((a, b) => db.from('running_costs').select('*').order('name').order('id').range(a, b)),
+    readAll((a, b) => db.from('payments').select('*').order('received_on').order('id').range(a, b)),
+    readAll((a, b) => db.from('running_costs').select('*').order('name').order('id').range(a, b)),
+    readAll((a, b) => db.from('leads').select('*').order('name').order('id').range(a, b)),
+    readAll((a, b) => db.from('outreach').select('*').order('sent_on').order('id').range(a, b)),
+    readIfPresent((a, b) => db.from('documents').select('*').order('name').order('id').range(a, b)),
     readAll((a, b) => db.from('tasks').select('*').order('created_at').order('id').range(a, b)),
     features.goals
       ? readAll((a, b) => db.from('goals').select('*').eq('user_id', userId).order('created_at').order('id').range(a, b))
@@ -285,15 +344,19 @@ export async function loadAppData(userId: string): Promise<AppData> {
   return {
     workspaces: workspaces.map((row) => ({
       ...toWorkspace(row),
-      canSeeMoney: payments !== null && costs !== null && hasRole(roleIn(memberships, row.id, userId), 'admin'),
+      canSeeMoney: hasRole(roleIn(memberships, row.id, userId), 'admin'),
+      hasDocuments: documents !== null,
     })),
     members: memberships,
     profiles: profiles.map(toProfile),
     areas: areas.map(toArea),
     clients: clients.map((row) => fromRow<Client>(CLIENT_COLUMNS, row)),
     projects: projects.map((row) => fromRow<Project>(PROJECT_COLUMNS, row)),
-    payments: (payments ?? []).map((row) => fromRow<Payment>(PAYMENT_COLUMNS, row)),
-    costs: (costs ?? []).map((row) => fromRow<RunningCost>(COST_COLUMNS, row)),
+    payments: payments.map((row) => fromRow<Payment>(PAYMENT_COLUMNS, row)),
+    costs: costs.map((row) => fromRow<RunningCost>(COST_COLUMNS, row)),
+    leads: leads.map((row) => fromRow<Lead>(LEAD_COLUMNS, row)),
+    outreach: outreach.map((row) => fromRow<Outreach>(OUTREACH_COLUMNS, row)),
+    documents: (documents ?? []).map((row) => fromRow<Doc>(DOC_COLUMNS, row)),
     tasks: tasks.map(toTask),
     goals: goals.map(toGoal),
     sessions: sessions.map(toSession),
@@ -309,6 +372,15 @@ function records<T extends object>(table: string, columns: Record<keyof T, strin
   return {
     async insert(record: T) {
       const { error } = await createClient().from(table).insert(toRow(columns, record)).select('id').single();
+      throwIfError(error);
+    },
+    /** All or nothing. */
+    async insertMany(list: T[]) {
+      const { error } = await createClient().from(table).insert(list.map((record) => toRow(columns, record)));
+      throwIfError(error);
+    },
+    async removeMany(ids: string[]) {
+      const { error } = await createClient().from(table).delete().in('id', ids);
       throwIfError(error);
     },
     async update(id: string, patch: Partial<T>) {
@@ -327,6 +399,27 @@ export const clientsTable = records<Client>('clients', CLIENT_COLUMNS);
 export const projectsTable = records<Project>('projects', PROJECT_COLUMNS);
 export const paymentsTable = records<Payment>('payments', PAYMENT_COLUMNS);
 export const costsTable = records<RunningCost>('running_costs', COST_COLUMNS);
+export const leadsTable = records<Lead>('leads', LEAD_COLUMNS);
+export const outreachTable = records<Outreach>('outreach', OUTREACH_COLUMNS);
+
+export const documentsTable = records<Doc>('documents', DOC_COLUMNS);
+
+/**
+ * Adds a new document, or saves one as a whole. Refuses if the database holds
+ * a newer version than the one that was edited, so long texts are never
+ * overwritten unseen. Returns what was saved.
+ */
+export async function saveDocument(doc: Doc): Promise<Doc> {
+  const { id, workspaceId, userId, updatedAt, ...content } = doc;
+  const table = createClient().from('documents');
+  const request = updatedAt
+    ? table.update(toRow<Doc>(DOC_COLUMNS, content)).eq('id', id).eq('updated_at', updatedAt)
+    : table.insert(toRow<Doc>(DOC_COLUMNS, { id, workspaceId, userId, ...content }));
+  const { data, error } = await request.select('*').maybeSingle();
+  throwIfError(error);
+  if (!data) throw new Error('Not saved: this document was changed or deleted somewhere else. Copy your text, then reload the page.');
+  return fromRow<Doc>(DOC_COLUMNS, data);
+}
 
 export async function createWorkspace(name: string, kind: WorkspaceKind, color: WorkspaceColor): Promise<string> {
   const { data, error } = await createClient().rpc('create_workspace', { p_name: name, p_kind: kind, p_color: color });
@@ -334,13 +427,14 @@ export async function createWorkspace(name: string, kind: WorkspaceKind, color: 
   return data as string;
 }
 
-export type WorkspacePatch = Partial<Pick<Workspace, 'name' | 'color' | 'hasClients' | 'archivedAt'>>;
+export type WorkspacePatch = Partial<Pick<Workspace, 'name' | 'color' | 'hasClients' | 'outreachTarget' | 'archivedAt'>>;
 
 export async function updateWorkspace(id: string, patch: WorkspacePatch) {
   const row: Record<string, unknown> = {};
   if ('name' in patch) row.name = patch.name;
   if ('color' in patch) row.color = patch.color;
   if ('hasClients' in patch) row.has_clients = patch.hasClients;
+  if ('outreachTarget' in patch) row.outreach_target = patch.outreachTarget ?? null;
   if ('archivedAt' in patch) row.archived_at = patch.archivedAt ?? null;
   const { error } = await createClient().from('workspaces').update(row).eq('id', id).select('id').single();
   throwIfError(error);

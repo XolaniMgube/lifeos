@@ -18,7 +18,7 @@ export function SaveIndicator({ inline = false }: { inline?: boolean }) {
       className={`flex items-center gap-2 text-xs ${isError ? 'text-danger' : 'text-ink-tertiary'} ${
         inline
           ? 'min-w-0'
-          : 'fixed right-4 top-20 z-40 md:top-24 max-w-[calc(100vw-2rem)] rounded-control bg-bg-raised px-3 py-2 shadow-overlay md:right-6'
+          : 'fixed right-4 top-20 z-40 print:hidden md:top-24 max-w-[calc(100vw-2rem)] rounded-control bg-bg-raised px-3 py-2 shadow-overlay md:right-6'
       }`}
     >
       {save.state === 'saving' && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}

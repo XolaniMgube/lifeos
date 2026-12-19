@@ -16,6 +16,10 @@ export type Workspace = {
   hasClients: boolean;
   /** Payments and running costs are for its owner and administrators. */
   canSeeMoney: boolean;
+  /** False until the documents migration is applied. */
+  hasDocuments: boolean;
+  /** Emails to send each weekday. */
+  outreachTarget?: number;
   archivedAt?: string;
 };
 

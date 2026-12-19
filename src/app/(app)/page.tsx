@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { OutreachCard } from '@/components/leads/OutreachCard';
 import { CompleteButton } from '@/components/tasks/CompleteButton';
 import { InlineAdd } from '@/components/tasks/InlineAdd';
 import { TaskList, taskMotion } from '@/components/tasks/TaskRow';
@@ -111,6 +112,7 @@ export default function MyDayPage() {
 
         <aside className="space-y-5">
           <Progress done={day.doneToday.length} due={dueCount} overdue={day.overdue.length} />
+          {workspaces.filter((w) => !filter || w.id === filter).map((w) => <OutreachCard key={w.id} workspace={w} />)}
           <TaskSection title="Important, no date yet" tasks={unplanned} showWorkspace compact limit={5} />
           <TaskSection title="Done today" tasks={day.doneToday} showWorkspace compact limit={5} />
         </aside>

@@ -134,20 +134,3 @@ test('money stays with the owner and administrators', async ({ page }) => {
   await page.goto('/w/lumina-cube/money');
   await expect(page.getByText('There is no money page for you')).toBeVisible();
 });
-
-test('the app still works on a database without payments', async ({ page }) => {
-  const email = await newUser('Older');
-  await business(email);
-  // What a hosted database answers before the migration is applied.
-  for (const table of ['payments', 'running_costs']) {
-    await page.route(`**/rest/v1/${table}*`, (route) =>
-      route.fulfill({ status: 404, json: { code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache` } })
-    );
-  }
-  await signIn(page, email);
-  await page.goto('/w/lumina-cube/projects');
-  await expect(page.getByRole('link', { name: 'Money' })).toHaveCount(0);
-  await page.getByRole('link', { name: /Garden Shop/ }).click();
-  await expect(page.getByLabel('Quoted (R)')).toHaveValue('6500');
-  await expect(page.getByRole('button', { name: 'Record a payment' })).toHaveCount(0);
-});

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-19: Documents
+
+### Added
+- Documents in every workspace, for price lists, checklists and standards: headings, lists, tables, quotes and links, written as Markdown with a preview
+- Category, version and last-reviewed date; search looks inside the text, also from Ctrl+K
+- "Print or PDF" prints the document without the rest of the app
+- Saving is refused if a newer version was saved on another device. Unsaved changes survive moving around the app
+
+## 2026-12-19: Leads and daily email target
+
+### Added
+- Leads, for workspaces with clients: grouped by what they need (follow up now, in conversation, to email, waiting, closed), with the offer, pitch, contact details and email history
+- "Paste a list" adds up to 200 leads at once from lines, spreadsheet rows or a table, skips ones already there, and can count them all as emailed on a day. Undo reverses the whole list
+- "Mark as sent" records an email sent by hand and plans one follow-up a week later, with Undo
+- Emails today against a weekday target, on My Day, the overview and the Leads page. The target is in workspace settings
+- "They asked not to be contacted" blocks further emails; the database enforces it
+- A lead can be made into a client, with its contact details copied
+
 ## 2026-12-19: Payments and running costs
 
 ### Added

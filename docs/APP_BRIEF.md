@@ -18,26 +18,31 @@ A private web app with one user today. It keeps separate **workspaces** (Persona
 | Tasks | `/w/[workspace]/tasks` | The same task list, filtered to one workspace |
 | Projects | `/w/[workspace]/projects`, `…/projects/[project]` | Grouped by stage; next action, tasks, dates, links, notes |
 | Clients | `/w/[workspace]/clients`, `…/clients/[client]` | Contact details, relationship, their projects. Only where the workspace has clients |
+| Leads | `/w/[workspace]/leads`, `…/leads/[lead]` | Grouped by what to do next; offer, pitch, email history, follow-up date, opt-out, weekday email target, adding many leads from a pasted list. Only where the workspace has clients |
 | Money | `/w/[workspace]/money` | Payments by tax year, money owed, gaps to fix, running costs, spreadsheet download. Owner and administrators only, where the workspace has clients |
+| Documents | `/w/[workspace]/documents`, `…/documents/[document]` | Price lists, checklists and standards in Markdown, with category, version, review date, search and printing |
 | Departments / Life areas | `/w/[workspace]/areas` | Add, rename, reorder, archive |
 | Settings | `/w/[workspace]/settings`, `/settings` | Name, colour, members and roles; account and theme |
 
 Also: quick add (Alt+N), search (Ctrl+K), task side panel, undo, phone layout. Goals and gym pages exist but are switched off.
 
-**Does not exist:** invoices, price lists, contracts, leads, playbook or other long-form documents, subtasks, tags, time estimates, recurring tasks, daily targets, file uploads, notifications.
+**Does not exist:** invoices, sending email, subtasks, tags, time estimates, recurring tasks, file uploads, notifications.
 
 ## Data model
 
 | Table | Columns that matter | Notes |
 | --- | --- | --- |
-| `workspaces` | name, slug, kind (`personal`, `business`), color, currency, timezone, has_clients, archived_at | Personal ones can never have a second member |
+| `workspaces` | name, slug, kind (`personal`, `business`), color, currency, timezone, has_clients, outreach_target, archived_at | Personal ones can never have a second member |
 | `workspace_members` | workspace_id, user_id, role (`owner`, `admin`, `member`, `viewer`) | |
 | `areas` | workspace_id, name, description, sort_order, archived_at | Called departments in business workspaces |
 | `tasks` | workspace_id, area_id, title, notes, status (`open`, `done`, `cancelled`), priority (`high`, `medium`, `low`), due_date, completed_at, assignee_id, goal_id, project_id | Dates are `YYYY-MM-DD`, without a time |
 | `clients` | workspace_id, name, contact_person, email, phone, industry, location, website, source, relationship, last_contact, notes | Names are unique in a workspace |
 | `projects` | workspace_id, client_id, name, status (`prospect`, `scoping`, `active`, `waiting`, `delivered`, `maintenance`, `stalled`, `dropped`), next_action, type, payment_status (`paid`, `partial`, `outstanding`, `portfolio`), quoted, referral_cut, booked_under, started_on, delivered_on, live_url, repo_url, stack, notes | Tasks link to it through `project_id` |
+| `leads` | workspace_id, name, stage (`new`, `emailed`, `followed_up`, `replied`, `quote`, `meeting`, `won`, `no_response`, `not_interested`), priority, contact_person, email, email_confidence, phone, website, website_status, socials, industry, location, source, pitch, offer, services, next_follow_up, latest_response, opted_out_on, client_id, notes | Names and emails are unique in a workspace |
+| `outreach` | workspace_id, lead_id, business, kind (`first`, `follow_up`), subject, sent_on | One row per email sent; the daily count comes from it |
 | `payments` | workspace_id, project_id, reference, amount, received_on, paid_into (`business`, `personal`, `cash`), tax_treatment (`company`, `personal`, `undeclared`, `loan`, `review`), invoice_issued, proof_on_file, notes | Owner and administrators only |
 | `running_costs` | workspace_id, name, category, billing (`monthly`, `annual`, `usage`, `free`), amount, notes | Owner and administrators only |
+| `documents` | workspace_id, name, category, version, reviewed_on, body (Markdown) | Names are unique in a workspace |
 | `goals` | workspace_id, title, status, horizon, target_date, metric fields | Screen switched off |
 | `profiles` | display_name, email | |
 | `gym_sessions` | personal only | Screen switched off |
@@ -55,7 +60,7 @@ Also: quick add (Alt+N), search (Ctrl+K), task side panel, undo, phone layout. G
 
 ## Already planned
 
-Leads with follow-ups, documents, milestones, task estimates, recurring tasks, a daily target counter (10 outreach emails each weekday), then calendar time blocks. Automated outreach email must record consent, opt-outs and past contact (POPIA section 69). Details: `docs/PROGRESS.md`.
+Milestones, task estimates, recurring tasks, then calendar time blocks. Automated outreach email must record consent, opt-outs and past contact (POPIA section 69). Details: `docs/PROGRESS.md`.
 
 ## How to write the prompts
 

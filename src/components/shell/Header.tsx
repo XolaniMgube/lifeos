@@ -17,7 +17,7 @@ export function Header() {
   const setQuickAdd = useUi((s) => s.setQuickAdd);
 
   return (
-    <div className="sticky top-0 z-30 bg-bg-base/90 px-3 pb-2 pt-3 backdrop-blur md:pb-3">
+    <div className="sticky top-0 z-30 print:hidden bg-bg-base/90 px-3 pb-2 pt-3 backdrop-blur md:pb-3">
       <header className="grid h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[18px] border border-line/80 bg-bg-surface pl-3 pr-2.5 shadow-card md:h-16 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:pl-4 md:pr-3">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/" aria-label="Life OS, go to My Day" className="flex shrink-0 items-center gap-2.5 rounded-control">

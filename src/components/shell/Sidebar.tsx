@@ -21,7 +21,7 @@ export function Sidebar() {
   return (
     <aside
       // Sits under the header: 88px is its height including margins.
-      className={`sticky top-[88px] z-20 mb-3 hidden h-[calc(100dvh-100px)] shrink-0 flex-col rounded-[18px] border border-line/80 bg-bg-surface shadow-card transition-[width] duration-200 md:flex ${
+      className={`sticky top-[88px] z-20 mb-3 hidden h-[calc(100dvh-100px)] shrink-0 flex-col rounded-[18px] border border-line/80 bg-bg-surface shadow-card transition-[width] duration-200 md:flex print:hidden ${
         collapsed ? 'w-[68px]' : 'w-[256px]'
       }`}
     >

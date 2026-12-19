@@ -12,12 +12,14 @@ import { GLOBAL_NAV, workspaceNav } from './nav';
 
 type Result = { key: string; icon: IconName; label: string; hint?: string; run: () => void };
 
-/** Search across every page, project, client and task, plus one-step task creation. */
+/** Search across every page, record and task, plus one-step task creation. */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const tasks = useStore((s) => s.tasks.tasks);
   const projects = useStore((s) => s.directory.projects);
   const clients = useStore((s) => s.directory.clients);
+  const leads = useStore((s) => s.directory.leads);
+  const documents = useStore((s) => s.directory.documents);
   const workspaces = useWorkspaces();
   const current = useCurrentWorkspace();
   const href = useWorkspaceHref();
@@ -45,9 +47,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const results: Result[] = useMemo(() => {
     const names = new Map(workspaces.map((w) => [w.id, w.name]));
-    const records = (list: { id: string; name: string; workspaceId: string }[], path: string, icon: IconName, noun: string) =>
+    const records = (list: { id: string; name: string; workspaceId: string; body?: string }[], path: string, icon: IconName, noun: string) =>
       list
-        .filter((r) => q && r.name.toLowerCase().includes(q))
+        .filter((r) => q && `${r.name} ${r.body ?? ''}`.toLowerCase().includes(q))
         .flatMap((r) => workspaces.filter((w) => w.id === r.workspaceId).map((w) => ({ ...r, url: href(w, `/${path}/${r.id}`) })))
         .slice(0, 5)
         .map((r) => ({ key: r.id, icon, label: r.name, hint: `${noun} · ${names.get(r.workspaceId)}`, run: () => router.push(r.url) }));
@@ -60,6 +62,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     return [
       ...records(projects, 'projects', 'projects', 'Project'),
       ...records(clients, 'clients', 'clients', 'Client'),
+      ...records(leads, 'leads', 'leads', 'Lead'),
+      ...records(documents, 'documents', 'documents', 'Document'),
       ...matches.map((t) => ({
         key: t.id,
         icon: (t.status === 'open' ? 'tasks' : 'check') as IconName,
@@ -75,7 +79,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         run: () => setQuickAdd({ title: query.trim(), workspaceId: current?.id }),
       },
     ];
-  }, [q, query, tasks, projects, clients, workspaces, pages, href, router, openTask, setQuickAdd, current?.id]);
+  }, [q, query, tasks, projects, clients, leads, documents, workspaces, pages, href, router, openTask, setQuickAdd, current?.id]);
 
   function choose(result: Result) {
     onClose();

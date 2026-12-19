@@ -1,7 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: 'class',
-  content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
+  // Rules in lib hold no classes, but their patterns can look like some.
+  content: ['./src/**/*.{js,ts,jsx,tsx,mdx}', '!./src/lib/**'],
   // Built at runtime from exercise data, so Tailwind cannot find them itself.
   safelist: ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'].map((m) => `bg-muscle-${m}`),
   theme: {
