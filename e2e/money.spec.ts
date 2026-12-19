@@ -13,8 +13,8 @@ async function business(email: string) {
   for (const { error } of [
     await api.from('workspaces').update({ has_clients: true }).eq('id', id),
     await api.from('projects').insert([
-      { workspace_id: id, user_id, name: 'Rebuild Auto', status: 'delivered', payment_status: 'paid', quoted: 5000 },
-      { workspace_id: id, user_id, name: 'Lavido', status: 'active', payment_status: 'partial', quoted: 7000, referral_cut: 1000 },
+      { workspace_id: id, user_id, name: 'Corner Garage', status: 'delivered', payment_status: 'paid', quoted: 5000 },
+      { workspace_id: id, user_id, name: 'Garden Shop', status: 'active', payment_status: 'partial', quoted: 6500, referral_cut: 500 },
     ]),
   ]) if (error) throw error;
   return { api, id, user_id };
@@ -35,7 +35,7 @@ test('payments are recorded, corrected, totalled and downloaded', async ({ page 
   await expect(todo).toContainText('Paid in full, but no payment is recorded');
 
   // The quote is filled in already; a wrong amount is never saved.
-  await page.getByRole('button', { name: 'Record it: Rebuild Auto' }).click();
+  await page.getByRole('button', { name: 'Record it: Corner Garage' }).click();
   await expect(panel(page).getByLabel('Amount received (R)')).toHaveValue('5000');
   await panel(page).getByLabel('Amount received (R)').fill('lots');
   await panel(page).getByRole('button', { name: 'Save payment' }).click();
@@ -50,7 +50,7 @@ test('payments are recorded, corrected, totalled and downloaded', async ({ page 
   await expect(todo).toContainText('Payment is missing: tax treatment, proof of payment');
 
   // Completing it clears the list. Closing with changes asks first.
-  await page.getByRole('button', { name: 'Complete: Rebuild Auto' }).click();
+  await page.getByRole('button', { name: 'Complete: Corner Garage' }).click();
   await panel(page).getByLabel('Tax treatment').selectOption('undeclared');
   await panel(page).getByLabel('Proof of payment saved').check();
   await page.keyboard.press('Escape');
@@ -62,13 +62,13 @@ test('payments are recorded, corrected, totalled and downloaded', async ({ page 
   expect((await api.from('payments').select('*, projects(name)')).data).toEqual([
     expect.objectContaining({
       amount: 4950.5, received_on: day(), paid_into: 'business', tax_treatment: 'undeclared', proof_on_file: true, invoice_issued: false,
-      reference: '=INV-101', projects: { name: 'Rebuild Auto' },
+      reference: '=INV-101', projects: { name: 'Corner Garage' },
     }),
   ]);
 
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download payments for/ }).click()]);
   expect(file.suggestedFilename()).toMatch(/^lumina-cube-payments-20\d\d-\d\d\.csv$/);
-  expect(await readFile(await file.path(), 'utf8')).toContain(`'=INV-101,,Rebuild Auto,4950.50,Business account`);
+  expect(await readFile(await file.path(), 'utf8')).toContain(`'=INV-101,,Corner Garage,4950.50,Business account`);
 
   // From the project: the last payment settles it, and says so.
   await page.getByRole('list', { name: 'Still owed' }).getByRole('link').click();
@@ -78,8 +78,8 @@ test('payments are recorded, corrected, totalled and downloaded', async ({ page 
   await expect(page.getByRole('list', { name: 'Payments' })).toContainText('No dateR6,000');
   await expect(page.getByText('Still owed')).toHaveCount(0);
   await page.getByRole('complementary').first().getByRole('link', { name: 'Money' }).click();
-  await page.getByRole('button', { name: 'Mark as paid: Lavido' }).click();
-  await expect.poll(async () => (await api.from('projects').select('payment_status').eq('name', 'Lavido')).data).toEqual([{ payment_status: 'paid' }]);
+  await page.getByRole('button', { name: 'Mark as paid: Garden Shop' }).click();
+  await expect.poll(async () => (await api.from('projects').select('payment_status').eq('name', 'Garden Shop')).data).toEqual([{ payment_status: 'paid' }]);
   await page.getByRole('list', { name: 'Payments without a date' }).getByRole('button').click();
   await panel(page).getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete payment' }).click();
@@ -129,7 +129,7 @@ test('money stays with the owner and administrators', async ({ page }) => {
   await api.rpc('add_workspace_member', { p_workspace: id, p_email: member, p_role: 'member' });
   await signIn(page, member);
   await page.goto('/w/lumina-cube/projects');
-  await expect(page.getByRole('link', { name: /Lavido/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Garden Shop/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Money' })).toHaveCount(0);
   await page.goto('/w/lumina-cube/money');
   await expect(page.getByText('There is no money page for you')).toBeVisible();
@@ -147,7 +147,7 @@ test('the app still works on a database without payments', async ({ page }) => {
   await signIn(page, email);
   await page.goto('/w/lumina-cube/projects');
   await expect(page.getByRole('link', { name: 'Money' })).toHaveCount(0);
-  await page.getByRole('link', { name: /Lavido/ }).click();
-  await expect(page.getByLabel('Quoted (R)')).toHaveValue('7000');
+  await page.getByRole('link', { name: /Garden Shop/ }).click();
+  await expect(page.getByLabel('Quoted (R)')).toHaveValue('6500');
   await expect(page.getByRole('button', { name: 'Record a payment' })).toHaveCount(0);
 });

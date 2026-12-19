@@ -18,13 +18,13 @@ test('a client and project can be added, filled in, worked on and deleted', asyn
   await page.getByLabel('This workspace has clients').check();
   await sidebar.getByRole('link', { name: 'Clients' }).click();
 
-  await page.getByLabel('Add a client').fill('Azania Shuttle');
+  await page.getByLabel('Add a client').fill('Sunrise Shuttles');
   await page.keyboard.press('Enter');
-  await expect(page.getByLabel('Client name')).toHaveValue('Azania Shuttle');
+  await expect(page.getByLabel('Client name')).toHaveValue('Sunrise Shuttles');
   await page.getByLabel('Contact person').fill('Thabo');
-  await page.getByLabel('Website').fill('azania.co.za');
+  await page.getByLabel('Website').fill('sunrise.example');
   await page.getByLabel('Website').blur();
-  await expect(page.getByRole('link', { name: 'Open website' })).toHaveAttribute('href', 'https://azania.co.za');
+  await expect(page.getByRole('link', { name: 'Open website' })).toHaveAttribute('href', 'https://sunrise.example');
 
   await page.getByLabel('Add a project for this client').fill('Booking site');
   await page.keyboard.press('Enter');
@@ -44,7 +44,7 @@ test('a client and project can be added, filled in, worked on and deleted', asyn
     .toEqual([
       expect.objectContaining({
         name: 'Booking site', status: 'waiting', payment_status: 'partial', quoted: 7000, live_url: null, next_action: 'Send the quote',
-        clients: expect.objectContaining({ name: 'Azania Shuttle', contact_person: 'Thabo', website: 'https://azania.co.za' }),
+        clients: expect.objectContaining({ name: 'Sunrise Shuttles', contact_person: 'Thabo', website: 'https://sunrise.example' }),
       }),
     ]);
 
@@ -57,7 +57,7 @@ test('a client and project can be added, filled in, worked on and deleted', asyn
 
   await sidebar.getByRole('link', { name: 'Projects' }).click();
   const row = page.getByRole('list', { name: 'Working on now' }).getByRole('listitem');
-  await expect(row).toContainText('Waiting on client · Azania Shuttle');
+  await expect(row).toContainText('Waiting on client · Sunrise Shuttles');
   await expect(row).toContainText('Next: Send the quote');
   await expect(row).toContainText('Partly paid');
   await sidebar.getByRole('link', { name: 'Tasks', exact: true }).click();
@@ -71,5 +71,5 @@ test('a client and project can be added, filled in, worked on and deleted', asyn
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete project' }).click();
   await expect(page.getByText('No projects yet.')).toBeVisible();
   await expectRow(email, 'Send the quote', { project_id: null });
-  expect((await api.from('clients').select('name')).data).toEqual([{ name: 'Azania Shuttle' }]);
+  expect((await api.from('clients').select('name')).data).toEqual([{ name: 'Sunrise Shuttles' }]);
 });
