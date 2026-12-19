@@ -3,6 +3,10 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import type { Payment, RunningCost } from '@/lib/money';
+import type { Client, Project } from '@/lib/projects';
+import type { Area, Member, Profile, Workspace } from '@/lib/workspaces';
+
 // === Tasks slice types ===
 export type TaskPriority = 'high' | 'medium' | 'low';
 export type TaskStatus = 'open' | 'done' | 'cancelled';
@@ -17,8 +21,12 @@ export type Task = {
   completedAt?: string;  // ISO datetime
   createdAt: string;     // ISO datetime
   notes?: string;
-  area?: TaskArea;
-  goalId?: string;       // stub for Goals module
+  goalId?: string;
+  userId: string;        // author
+  workspaceId: string;
+  areaId?: string;
+  projectId?: string;
+  assigneeId?: string;
 };
 
 export type TasksSlice = {
@@ -35,6 +43,7 @@ export type GoalHorizon = 'quarter' | 'year' | 'long-term';
 
 export type Goal = {
   id: string;
+  workspaceId?: string;  // set by the database when omitted
   title: string;
   status: GoalStatus;
   horizon: GoalHorizon;
@@ -88,6 +97,29 @@ export type GymSlice = {
   deleteSession: (id: string) => void;
 };
 
+// === Workspace slice types ===
+export type WorkspacesSlice = {
+  workspaces: Workspace[];
+  members: Member[];
+  profiles: Profile[];
+  areas: Area[];
+  clients: Client[];
+  projects: Project[];
+  payments: Payment[];
+  costs: RunningCost[];
+};
+
+export const EMPTY_DIRECTORY: WorkspacesSlice = {
+  workspaces: [],
+  members: [],
+  profiles: [],
+  areas: [],
+  clients: [],
+  projects: [],
+  payments: [],
+  costs: [],
+};
+
 // === App-wide state ===
 type AppState = {
   theme: 'light' | 'dark';
@@ -103,6 +135,8 @@ type AppState = {
   gym: GymSlice;
   tasks: TasksSlice;
   goals: GoalsSlice;
+  directory: WorkspacesSlice;
+  setDirectory: (patch: Partial<WorkspacesSlice>) => void;
 };
 
 function computeCurrentCycle(sessions: SessionLog[]): number {
@@ -119,7 +153,7 @@ function computeCurrentCycle(sessions: SessionLog[]): number {
 export const useStore = create<AppState>()(
   persist(
     (set) => ({
-      theme: 'dark',
+      theme: 'light',
       toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
       dataStatus: 'loading',
       dataError: null,
@@ -128,6 +162,9 @@ export const useStore = create<AppState>()(
       userEmail: null,
       setUserId: (id) => set({ userId: id }),
       setUserEmail: (email) => set({ userEmail: email }),
+
+      directory: EMPTY_DIRECTORY,
+      setDirectory: (patch) => set((s) => ({ directory: { ...s.directory, ...patch } })),
 
       gym: {
         sessions: [],
@@ -164,18 +201,7 @@ export const useStore = create<AppState>()(
           set((s) => ({
             tasks: {
               ...s.tasks,
-              tasks: s.tasks.tasks.map((t) => {
-                if (t.id !== id) return t;
-                const completedAt =
-                  patch.completedAt !== undefined
-                    ? patch.completedAt
-                    : patch.status === 'done' && !t.completedAt
-                      ? new Date().toISOString()
-                      : patch.status && patch.status !== 'done'
-                        ? undefined
-                        : t.completedAt;
-                return { ...t, ...patch, completedAt };
-              }),
+              tasks: s.tasks.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
             },
           })),
         deleteTask: (id) =>
@@ -217,12 +243,16 @@ export const useStore = create<AppState>()(
     }),
     {
       name: 'lifeos-theme',
+      // Version 1 made the soft light theme the default. Older saved values were
+      // mostly the previous dark default, so everyone starts on light once.
+      version: 1,
+      migrate: () => ({ theme: 'light' as const }),
       storage: createJSONStorage(() => localStorage),
       // Only persist theme — all module data comes from Supabase
       partialize: (state) => ({ theme: state.theme }),
-      merge: (persisted: any, current) => ({
+      merge: (persisted, current) => ({
         ...current,
-        theme: persisted?.theme ?? current.theme,
+        theme: (persisted as Partial<AppState> | undefined)?.theme ?? current.theme,
       }),
     }
   )
@@ -245,7 +275,7 @@ export const useGymStats = () => {
   let streak = 0;
   if (sortedDates.length > 0) {
     const today = new Date();
-    let cursor = new Date(today);
+    const cursor = new Date(today);
     let lastDate: Date | null = null;
     for (const dStr of sortedDates) {
       const d = new Date(dStr);

@@ -1,69 +1,56 @@
-# X — Life OS
+# Life OS
 
-Personal dashboard. Starts with the gym module. Built to be lightweight, scalable, and yours.
+One application for personal life and for Lumina Cube Consulting: separate workspaces, one sign-in, and **My Day** to bring them together.
 
-## Stack
+**Stack:** Next.js 16 (App Router), React 18, TypeScript, Tailwind, Zustand, Supabase (Postgres and Auth).
 
-- **Next.js 15** (App Router) + TypeScript
-- **Tailwind CSS** for styling, custom warm palette
-- **Zustand** for state, persisted to LocalStorage
-- **Geist** (sans), **Fraunces** (display serif), **JetBrains Mono** (numbers)
-
-No backend yet. Everything runs in the browser. Your data lives in LocalStorage. Move to a real DB when you're ready (the data layer is isolated — only `src/store/useStore.ts` changes).
+- [docs/PROGRESS.md](docs/PROGRESS.md): what is built, what is next, known issues
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it works and why
+- [docs/APP_BRIEF.md](docs/APP_BRIEF.md): short overview to give another AI assistant
+- [CHANGELOG.md](CHANGELOG.md)
 
 ## Run it
 
 ```bash
 npm install
+cp .env.local.example .env.local   # then fill in your Supabase URL and key
 npm run dev
 ```
 
-Open http://localhost:3000
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public key. Safe in the browser: Row Level Security protects the data |
 
-## What's here
+Never put a service-role or secret key in this app.
 
-```
-src/
-  app/
-    page.tsx              ← Today / home dashboard
-    gym/
-      page.tsx            ← Gym module dashboard
-      log/page.tsx        ← Session logger (record your workout)
-      history/page.tsx    ← Past cycles
-      exercise/[id]/      ← Exercise form detail page
-  components/
-    Sidebar.tsx           ← Module nav
-    ThemeProvider.tsx     ← Dark/light toggle
-  data/
-    days.ts               ← The 4-day cycle definition
-    exercises.ts          ← All locked-in exercises with form notes
-  store/
-    useStore.ts           ← Zustand store, namespaced for future modules
+## Run it against a local database
+
+Needs Docker. This never touches the hosted project.
+
+```bash
+npm run db:start   # prints the API URL and ANON_KEY; applies every migration
+psql postgresql://postgres:postgres@127.0.0.1:54462/postgres -f SEED_USER.sql   # edit the email and password first
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54461 NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY> npm run dev
 ```
 
-## Design philosophy
+A new account starts with a Personal workspace. Add Lumina Cube from the sidebar: **+ (New workspace) → Business**.
 
-- **Warm dark by default.** Charcoal with brown undertones, never pure black.
-- **Display serif (Fraunces) for headings**, geometric sans (Geist) for UI, mono (JetBrains) for numbers.
-- **Muted earth tones** for muscle group accents — no neon.
-- **Subtle paper grain** on raised cards, low-key graph paper background option.
-- Quiet confidence over loud encouragement.
+## Update a hosted database
 
-## Adding modules later
+1. Take a backup (Supabase dashboard → Database → Backups, or `npx supabase db dump`).
+2. Preview with `npx supabase db push --remote --dry-run`, then apply with `npx supabase db push --remote`. Needs `npx supabase link` once. Only migrations not yet applied will run.
+3. Deploy the app. Migrate first: the previous app version keeps working on the new schema, but the new version needs it.
 
-1. Drop a new folder in `src/app/(modules)/<name>/`
-2. Add a slice to `useStore.ts` — same pattern as `gym`
-3. Add a nav item in `Sidebar.tsx` (remove `soon: true`)
+Accounts are created in the dashboard (Authentication → Users → Add user → Auto Confirm) or with `SEED_USER.sql`. There is no public signup; also turn signups off under Authentication → Sign In / Providers.
 
-The whole app shell already supports it. You're not building a new app, you're plugging in a new module.
+## Checks
 
-## Bundle size
-
-Approximate JS shipped to client:
-- Next.js + React: ~80KB gzipped
-- Zustand: ~3KB
-- Your code: ~25KB
-- Total: ~110KB gzipped — light enough for slow connections.
-
-No image hosting. Exercise demo URLs point to public sources you can swap anytime.
-# lifeos
+```bash
+npm run lint
+npm run typecheck
+npm test           # unit tests
+npm run test:db    # authorization tests (needs db:start)
+npm run test:e2e   # browser tests in Chrome (needs db:start); refuses non-local databases
+npm run build
+```

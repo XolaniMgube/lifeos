@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { friendlyError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase';
 
 export default function LoginPage() {
@@ -20,7 +21,7 @@ export default function LoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
-      setError(error.message);
+      setError(friendlyError(error));
       setLoading(false);
     } else {
       router.push('/');
@@ -29,63 +30,31 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-bg-base flex items-center justify-center px-6">
+    <main className="grid min-h-screen place-items-center px-5">
       <div className="w-full max-w-sm">
-        {/* Wordmark */}
-        <div className="mb-10 text-center">
-          <div className="flex items-baseline gap-2 justify-center mb-2">
-            <span className="display-font text-4xl font-medium text-ink-primary">X</span>
-            <span className="text-xs uppercase tracking-widest text-ink-tertiary">Life OS</span>
-          </div>
-          <p className="text-xs text-ink-faint italic display-font">consistency over intensity</p>
+        <div className="mb-8 text-center">
+          <span className="display-font mx-auto grid h-12 w-12 place-items-center rounded-card bg-ink-primary text-2xl text-bg-raised">X</span>
+          <h1 className="mt-4 text-lg font-semibold">Life OS</h1>
+          <p className="mt-1 text-sm text-ink-tertiary">Consistency over intensity</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="card space-y-4 p-6">
           <div>
-            <label className="block text-xs uppercase tracking-widest text-ink-tertiary mb-2">
-              Email
-            </label>
-            <input
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full bg-bg-surface border border-line rounded-lg px-4 py-3 text-sm text-ink-primary placeholder-ink-faint focus:outline-none focus:border-accent/50 transition-colors"
-              placeholder="you@example.com"
-            />
+            <label htmlFor="email" className="label">Email</label>
+            <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
           </div>
-
           <div>
-            <label className="block text-xs uppercase tracking-widest text-ink-tertiary mb-2">
-              Password
-            </label>
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full bg-bg-surface border border-line rounded-lg px-4 py-3 text-sm text-ink-primary placeholder-ink-faint focus:outline-none focus:border-accent/50 transition-colors"
-              placeholder="••••••••"
-            />
+            <label htmlFor="password" className="label">Password</label>
+            <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
           </div>
-
           {error && (
-            <p className="text-xs text-muscle-chest bg-muscle-chest/10 border border-muscle-chest/20 rounded-md px-3 py-2">
-              {error}
-            </p>
+            <p role="alert" className="rounded-control bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
           )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-accent text-bg-base rounded-lg py-3 text-sm font-medium hover:bg-accent-dim transition-colors disabled:opacity-50 mt-2"
-          >
+          <button type="submit" disabled={loading} className="btn btn-primary w-full">
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

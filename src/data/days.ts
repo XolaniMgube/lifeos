@@ -1,5 +1,3 @@
-import { exercises } from './exercises';
-
 export type DayDef = {
   id: number;
   name: string;

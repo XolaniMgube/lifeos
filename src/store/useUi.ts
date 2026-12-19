@@ -1,0 +1,61 @@
+'use client';
+
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import type { QueueStatus } from '@/lib/patchQueue';
+
+export type Toast = { message: string; undo: () => void };
+export type QuickAddDefaults = { title?: string; workspaceId?: string };
+
+type UiState = {
+  sidebarCollapsed: boolean;
+  toggleSidebar: () => void;
+  /** Workspaces opened or closed by hand; otherwise only the current one is open. */
+  workspaceOpen: Record<string, boolean>;
+  setWorkspaceOpen: (id: string, open: boolean) => void;
+  openTaskId: string | null;
+  openTask: (id: string | null) => void;
+  quickAdd: QuickAddDefaults | null;
+  setQuickAdd: (defaults: QuickAddDefaults | null) => void;
+  paletteOpen: boolean;
+  setPaletteOpen: (open: boolean) => void;
+  newWorkspaceOpen: boolean;
+  setNewWorkspaceOpen: (open: boolean) => void;
+  /** Confirms a one-click change and offers to reverse it. */
+  toast: Toast | null;
+  setToast: (toast: Toast | null) => void;
+  draggingTaskId: string | null;
+  setDraggingTask: (id: string | null) => void;
+  save: QueueStatus | { state: 'idle' };
+  setSave: (save: QueueStatus | { state: 'idle' }) => void;
+};
+
+export const useUi = create<UiState>()(
+  persist(
+    (set) => ({
+      sidebarCollapsed: false,
+      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+      workspaceOpen: {},
+      setWorkspaceOpen: (id, open) => set((s) => ({ workspaceOpen: { ...s.workspaceOpen, [id]: open } })),
+      openTaskId: null,
+      openTask: (openTaskId) => set({ openTaskId }),
+      quickAdd: null,
+      setQuickAdd: (quickAdd) => set({ quickAdd }),
+      paletteOpen: false,
+      setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+      newWorkspaceOpen: false,
+      setNewWorkspaceOpen: (newWorkspaceOpen) => set({ newWorkspaceOpen }),
+      toast: null,
+      setToast: (toast) => set({ toast }),
+      draggingTaskId: null,
+      setDraggingTask: (draggingTaskId) => set({ draggingTaskId }),
+      save: { state: 'idle' },
+      setSave: (save) => set({ save }),
+    }),
+    {
+      name: 'lifeos-ui',
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed, workspaceOpen: s.workspaceOpen }),
+    }
+  )
+);

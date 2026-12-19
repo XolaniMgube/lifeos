@@ -2,15 +2,22 @@
 module.exports = {
   darkMode: 'class',
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
+  // Built at runtime from exercise data, so Tailwind cannot find them itself.
+  safelist: ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'].map((m) => `bg-muscle-${m}`),
   theme: {
     extend: {
       fontFamily: {
-        display: ['var(--font-display)', 'serif'],
         sans: ['var(--font-sans)', 'sans-serif'],
         mono: ['var(--font-mono)', 'monospace'],
       },
+      // Nothing in the interface is smaller than 2xs.
+      fontSize: {
+        '2xs': ['0.75rem', '1rem'],
+        xs: ['0.8125rem', '1.125rem'],
+        ui: ['0.875rem', '1.25rem'],
+        sm: ['0.9375rem', '1.375rem'],
+      },
       colors: {
-        // Warm dark palette — leather notebook meets terminal
         bg: {
           base: 'rgb(var(--bg-base) / <alpha-value>)',
           surface: 'rgb(var(--bg-surface) / <alpha-value>)',
@@ -27,6 +34,9 @@ module.exports = {
           DEFAULT: 'rgb(var(--accent) / <alpha-value>)',
           dim: 'rgb(var(--accent-dim) / <alpha-value>)',
         },
+        pill: 'rgb(var(--pill) / <alpha-value>)',
+        danger: 'rgb(var(--danger) / <alpha-value>)',
+        warn: 'rgb(var(--warn) / <alpha-value>)',
         line: 'rgb(var(--line) / <alpha-value>)',
         // Muscle group hues — muted, earthy
         muscle: {
@@ -38,6 +48,8 @@ module.exports = {
           core: 'rgb(var(--muscle-core) / <alpha-value>)',
         },
       },
+      borderRadius: { card: '14px', control: '9px' },
+      boxShadow: { card: 'var(--shadow-card)', overlay: 'var(--shadow-overlay)' },
       letterSpacing: {
         tightest: '-0.04em',
       },

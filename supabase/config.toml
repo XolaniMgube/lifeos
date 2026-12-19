@@ -1,0 +1,47 @@
+# Local development stack only. Nothing here touches the hosted project.
+# Ports are offset (5446x) so this can run beside other local Supabase projects.
+project_id = "lifeos"
+
+[api]
+enabled = true
+port = 54461
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+# Every table is granted explicitly in migrations.
+auto_expose_new_tables = false
+
+[db]
+port = 54462
+shadow_port = 54460
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+
+[local_smtp]
+enabled = false
+
+[storage]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+# Accounts are created by an administrator; there is no public signup.
+enable_signup = false
+
+[auth.email]
+enabled = true

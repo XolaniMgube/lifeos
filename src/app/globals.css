@@ -4,44 +4,64 @@
 
 @layer base {
   :root {
-    /* Light mode — soft mineral */
-    --bg-base: 242 246 243;
-    --bg-surface: 250 252 250;
-    --bg-raised: 255 255 255;
-    --bg-inset: 232 238 234;
+    /* Light mode: low glare on purpose. Soft neutral greys, no pure white and
+       no pure black. The page is the dimmest area; cards sit brighter on it. */
+    color-scheme: light;
+    --bg-base: 225 226 222;
+    --bg-surface: 236 237 233;
+    --bg-raised: 242 243 239;
+    --bg-inset: 215 217 211;
 
-    --ink-primary: 24 32 28;
-    --ink-secondary: 66 80 72;
-    --ink-tertiary: 108 124 115;
-    --ink-faint: 158 171 163;
+    --ink-primary: 33 37 35;
+    --ink-secondary: 58 63 60;
+    --ink-tertiary: 78 84 80;
+    --ink-faint: 86 92 88;
 
-    --accent: 42 132 91;
-    --accent-dim: 32 108 73;
+    --accent: 26 94 72;
+    --accent-dim: 20 77 59;
+    --pill: 184 210 178;
 
-    --line: 211 220 214;
+    --line: 203 206 199;
 
-    --muscle-chest: 180 90 70;
-    --muscle-back: 90 130 110;
-    --muscle-legs: 180 130 60;
-    --muscle-shoulders: 160 100 130;
-    --muscle-arms: 100 130 170;
-    --muscle-core: 130 150 90;
+    --muscle-chest: 160 84 66;
+    --muscle-back: 84 118 100;
+    --muscle-legs: 158 114 54;
+    --muscle-shoulders: 142 92 118;
+    --muscle-arms: 88 114 148;
+    --muscle-core: 112 130 78;
+
+    /* Semantic status */
+    --danger: 146 52 38;
+    --warn: 114 72 14;
+
+    /* Workspace identity: used for small accents only */
+    --ws-green: 26 94 72;
+    --ws-blue: 36 82 148;
+    --ws-amber: 122 72 10;
+    --ws-violet: 92 64 152;
+    --ws-rose: 148 44 80;
+    --ws-slate: 66 80 94;
+
+    --shadow-card: 0 1px 2px rgb(40 46 42 / 0.05);
+    --shadow-overlay: 0 1px 3px rgb(40 46 42 / 0.1), 0 24px 56px -16px rgb(40 46 42 / 0.32);
   }
 
   .dark {
     /* Dark mode — calm charcoal with eucalyptus */
+    color-scheme: dark;
     --bg-base: 16 21 19;
     --bg-surface: 22 28 25;
     --bg-raised: 28 35 31;
-    --bg-inset: 12 17 15;
+    --bg-inset: 35 43 38;
 
     --ink-primary: 240 244 241;
     --ink-secondary: 183 195 188;
-    --ink-tertiary: 132 148 139;
-    --ink-faint: 88 104 95;
+    --ink-tertiary: 152 168 159;
+    --ink-faint: 136 151 142;
 
     --accent: 105 190 148;
     --accent-dim: 76 158 119;
+    --pill: 38 72 56;
 
     --line: 47 59 52;
 
@@ -51,26 +71,41 @@
     --muscle-shoulders: 190 130 160;
     --muscle-arms: 130 160 200;
     --muscle-core: 160 180 110;
+
+    --danger: 236 132 112;
+    --warn: 226 176 92;
+
+    --ws-green: 105 190 148;
+    --ws-blue: 122 176 240;
+    --ws-amber: 226 176 92;
+    --ws-violet: 180 156 240;
+    --ws-rose: 240 146 172;
+    --ws-slate: 160 176 190;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px -12px rgb(0 0 0 / 0.45);
+    --shadow-overlay: 0 24px 72px -12px rgb(0 0 0 / 0.65);
   }
 
   html, body {
     background: rgb(var(--bg-base));
     color: rgb(var(--ink-primary));
     font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif;
-    overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    background-image:
-      radial-gradient(circle at 75% 0%, rgb(var(--accent) / 0.035), transparent 42%);
     min-height: 100vh;
   }
 
   * {
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--line)) transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
   }
 
   ::selection {
@@ -80,10 +115,120 @@
 }
 
 @layer components {
+  /* ── Surfaces ── */
+  .card {
+    @apply rounded-card border border-line/80 bg-bg-surface shadow-card;
+  }
+
+  /* ── Controls: 44px on touch, 36px with a mouse ── */
+  .btn {
+    @apply inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control px-3.5 text-ui font-medium transition duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 md:h-9;
+  }
+  .btn-primary {
+    @apply bg-accent text-bg-raised hover:bg-accent-dim;
+  }
+  .btn-quiet {
+    @apply border border-line bg-bg-raised text-ink-secondary hover:border-ink-faint/50 hover:text-ink-primary;
+  }
+  .btn-ghost {
+    @apply text-ink-secondary hover:bg-bg-inset hover:text-ink-primary;
+  }
+  .btn-danger {
+    @apply text-danger hover:bg-danger/10;
+  }
+  .btn-icon {
+    @apply w-11 px-0 md:w-9;
+  }
+  .field {
+    @apply h-11 w-full min-w-0 rounded-control border border-line bg-bg-raised px-3 text-base text-ink-primary transition-colors duration-150 placeholder:text-ink-faint hover:border-ink-faint/60 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60 md:h-9 md:text-ui;
+  }
+  textarea.field {
+    @apply h-auto py-2 md:h-auto;
+  }
+  select.field {
+    @apply cursor-pointer appearance-none truncate pr-8;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23788079' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M4.5 6.5 8 10l3.5-3.5'/></svg>");
+    background-position: right 0.6rem center;
+    background-repeat: no-repeat;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium text-ink-tertiary;
+  }
+  .chip {
+    @apply inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-bg-raised px-3 text-xs font-medium text-ink-secondary transition-colors duration-150 hover:border-ink-faint/50 hover:text-ink-primary md:h-8;
+  }
+  .chip[aria-pressed='true'] {
+    @apply border-accent/40 bg-accent/10 text-accent;
+  }
+  .section-title {
+    @apply text-sm font-semibold text-ink-primary;
+  }
+  .count {
+    @apply text-xs font-normal tabular-nums text-ink-tertiary;
+  }
+
+  /* One choice out of a few, shown side by side. */
+  .segmented {
+    @apply inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[11px] bg-bg-inset p-[3px];
+  }
+  .segmented > button {
+    @apply inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-ui font-medium text-ink-tertiary transition-colors duration-150 hover:text-ink-primary sm:px-3 md:h-[30px];
+  }
+  .segmented > button[aria-pressed='true'] {
+    @apply bg-bg-raised text-ink-primary shadow-card;
+  }
+
+  /* ── Workspace identity. Set --ws on the element or a parent. ── */
+  .ws-dot {
+    background: rgb(var(--ws));
+  }
+  .ws-tile {
+    background: rgb(var(--ws));
+    color: rgb(var(--bg-raised));
+  }
+
+  /* Marks the current page in the sidebar, in the workspace's colour if it has one. */
+  .nav-link[aria-current='page'] {
+    @apply relative bg-bg-inset text-ink-primary;
+  }
+  .nav-link[aria-current='page']::before {
+    content: '';
+    @apply absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full;
+    background: rgb(var(--ws, var(--accent)));
+  }
+  .nav-link[aria-current='page'] > svg {
+    color: rgb(var(--ws, var(--accent)));
+  }
+
+  /* ── Dialogs (native <dialog>: focus trap, Escape and inert background) ── */
+  dialog {
+    @apply m-0 max-h-none max-w-none border-0 bg-transparent p-0 text-ink-primary;
+  }
+  dialog::backdrop {
+    /* Gentle in light mode: a sudden dark screen is tiring too. */
+    background: rgb(40 46 42 / 0.2);
+    animation: fade-in 150ms ease-out both;
+  }
+  .dark dialog::backdrop {
+    background: rgb(6 9 8 / 0.5);
+  }
+  .dialog-modal {
+    @apply mx-auto mt-[12vh] w-[min(34rem,calc(100vw-1.5rem))] overflow-hidden rounded-card bg-bg-raised shadow-overlay;
+    animation: rise-in 160ms ease-out both;
+  }
+  .dialog-right {
+    @apply ml-auto h-[100dvh] w-[min(30rem,100vw)] bg-bg-raised shadow-overlay;
+    animation: slide-left 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .dialog-left {
+    @apply mr-auto h-[100dvh] w-[min(19rem,86vw)] bg-bg-surface shadow-overlay;
+    animation: slide-right 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Page titles and headline numbers: the text face, set tighter. */
   .display-font {
-    font-family: var(--font-display), Georgia, serif;
-    font-feature-settings: 'liga', 'dlig', 'kern';
-    letter-spacing: -0.02em;
+    @apply font-semibold;
+    letter-spacing: -0.022em;
   }
 
   .mono-font {
@@ -123,68 +268,48 @@
     color: rgb(var(--ink-tertiary));
   }
 
-  .dashboard-glow {
-    position: absolute;
-    top: -14rem;
-    right: -8rem;
-    width: 42rem;
-    height: 42rem;
-    border-radius: 9999px;
-    background: radial-gradient(circle, rgb(var(--accent) / 0.07), transparent 67%);
-    filter: blur(12px);
-    pointer-events: none;
-  }
-
-  .briefing-card {
-    background-image:
-      linear-gradient(135deg, rgb(var(--bg-raised) / 0.62), transparent 55%),
-      radial-gradient(circle at 95% 0%, rgb(var(--accent) / 0.08), transparent 38%);
-  }
-
-  .workout-card {
-    isolation: isolate;
-    background-image: linear-gradient(145deg, rgb(var(--bg-raised)), rgb(var(--bg-surface)));
-  }
-
-  .workout-card::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    opacity: 0.22;
-    background-image:
-      linear-gradient(rgb(var(--line) / 0.45) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(var(--line) / 0.45) 1px, transparent 1px);
-    background-size: 28px 28px;
-    mask-image: linear-gradient(to bottom left, black, transparent 62%);
-  }
-
-  .workout-orbit {
-    position: absolute;
-    top: 4.25rem;
-    right: -4.5rem;
-    width: 15rem;
-    height: 15rem;
-    border: 1px solid rgb(var(--accent) / 0.16);
-    border-radius: 9999px;
-    box-shadow:
-      0 0 0 2.25rem rgb(var(--accent) / 0.035),
-      0 0 0 4.5rem rgb(var(--accent) / 0.025);
-    transition: transform 700ms ease;
-  }
-
-  .workout-card:hover .workout-orbit {
-    transform: scale(1.08) rotate(8deg);
-  }
-
   .animate-rise {
     animation: rise-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 
+/* Rows glide to their new place when a task is completed or moved. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 160ms;
+}
+
+.animate-toast {
+  animation: rise-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.check-pop {
+  animation: check-pop 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes check-pop {
+  from { transform: scale(0.6); }
+  60% { transform: scale(1.14); }
+}
+
 @keyframes rise-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes slide-left {
+  from { transform: translateX(2rem); opacity: 0; }
+}
+@keyframes slide-right {
+  from { transform: translateX(-2rem); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

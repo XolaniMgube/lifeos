@@ -16,3 +16,10 @@ dist/
 .vscode/
 *.tsbuildinfo
 next-env.d.ts
+
+# Tests and local Supabase
+.next-e2e/
+test-results/
+playwright-report/
+supabase/.temp/
+supabase/.branches/

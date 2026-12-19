@@ -12,7 +12,9 @@ insert into auth.users (
   instance_id, id, aud, role, email,
   encrypted_password, email_confirmed_at,
   created_at, updated_at,
-  raw_app_meta_data, raw_user_meta_data
+  raw_app_meta_data, raw_user_meta_data,
+  -- Supabase Auth cannot read NULL here and would reject every sign-in.
+  confirmation_token, recovery_token, email_change_token_new, email_change
 ) values (
   '00000000-0000-0000-0000-000000000000',
   gen_random_uuid(),
@@ -21,7 +23,8 @@ insert into auth.users (
   crypt('change-this-password', gen_salt('bf')),  -- ← your password
   now(), now(), now(),
   '{"provider":"email","providers":["email"]}',
-  '{}'
+  '{}',
+  '', '', '', ''
 );
 
 -- Matching identity row (required for email/password login on modern Supabase).
