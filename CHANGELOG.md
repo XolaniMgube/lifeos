@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-20: Goals and routines
+
+### Added
+- Routines, such as training or reading: every day, weekdays, chosen days or a number of times a week. One tap on My Day ticks them off; the last four weeks can be corrected
+- Goals in every workspace, replacing the old Goals page: a reason, a date, and a number or an amount to reach. Tasks and routines can be linked to a goal
+- After three active goals in a workspace, new ones start under "Later"
+- On Mondays, My Day names goals that nothing is planned for
+
+### Fixed
+- A page left open overnight moves to the new day by itself
+- Changes made on another device appear when you come back to the app, or within two minutes while it is open
+
+## 2026-12-20: Calendar
+
+### Added
+- Calendar with a month view across workspaces: meetings, blocked time and due tasks, with the hours each day asks for. Days over 10 hours stand out
+- Meetings and focus time with a start and an end. The first free slot is suggested, and a clash with something else is pointed out
+- "Block time for this" on a task, using the time it needs. Hours blocked for a task are not counted twice
+- Drag tasks and events to another day, also tasks without a date
+- The day's schedule on My Day, with what is on now
+
+## 2026-12-20: Time estimates
+
+### Added
+- "Time needed" on tasks, from 15 minutes to 24 hours, also when adding one
+- Totals per day in My Day and its week strip, and per group in task lists. A plus sign means some tasks have no estimate
+
 ## 2026-12-19: Documents
 
 ### Added

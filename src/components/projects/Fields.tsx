@@ -21,7 +21,7 @@ export function TextField({
 }: Common & {
   value?: string;
   onChange: (value: string | undefined) => void;
-  type?: 'text' | 'email' | 'tel' | 'date';
+  type?: 'text' | 'email' | 'tel' | 'date' | 'time';
   /** Offered while typing; anything else may still be entered. */
   suggestions?: string[];
   placeholder?: string;
@@ -164,7 +164,7 @@ export function LinkField({ value, onChange, ...common }: Common & { value?: str
   );
 }
 
-export function MoneyField({ value, onChange, ...common }: Common & { value?: number; onChange: (value: number | undefined) => void; required?: boolean }) {
+export function MoneyField({ value, onChange, problem = 'Enter an amount, such as 7000', ...common }: Common & { problem?: string; value?: number; onChange: (value: number | undefined) => void; required?: boolean }) {
   // People type "7 000", "R7,000" or "7000.50".
   const clean = (text: string) => text.replace(/[R\s]/gi, '').replace(/,(?=\d{3}(\D|$))/g, '').replace(',', '.');
   return (
@@ -172,7 +172,7 @@ export function MoneyField({ value, onChange, ...common }: Common & { value?: nu
       {...common}
       initial={value === undefined ? '' : String(value)}
       parse={(text) => /^\d{1,10}(\.\d{1,2})?$/.test(clean(text))}
-      problem="Enter an amount, such as 7000"
+      problem={problem}
       onSave={(text) => onChange(text ? Number(clean(text)) : undefined)}
       inputMode="decimal"
     />

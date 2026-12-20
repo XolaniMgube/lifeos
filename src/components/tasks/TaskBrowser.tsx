@@ -6,6 +6,7 @@ import { Empty } from '@/components/ui/Page';
 import { groupTasks, inView, PRIORITIES, PRIORITY_LABEL, type TaskView } from '@/lib/tasks';
 import type { Task } from '@/store/useStore';
 import { TaskList } from './TaskRow';
+import { TimeNeeded } from './TimeNeeded';
 
 /** Reads a view from a link such as ?view=completed. */
 export const parseView = (value: string | null): TaskView => VIEWS.find((v) => v.key === value)?.key ?? 'open';
@@ -127,6 +128,7 @@ export function TaskBrowser({
               <h2 className="section-title mb-2 flex items-baseline gap-2 px-1">
                 {group.label}
                 <span className="count">{group.tasks.length}</span>
+                {view !== 'completed' && <TimeNeeded tasks={group.tasks} />}
               </h2>
               <div className="card overflow-hidden">
                 <TaskList tasks={group.tasks} showWorkspace={showWorkspace} label={group.label} />

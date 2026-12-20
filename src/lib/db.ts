@@ -2,11 +2,15 @@
 
 import { createClient } from '@/lib/supabase';
 import { throwIfError } from '@/lib/errors';
+import type { CalendarEvent } from '@/lib/calendar';
+import { localDate } from '@/lib/dates';
 import type { Doc } from '@/lib/documents';
+import type { Goal } from '@/lib/goals';
 import type { Lead, Outreach } from '@/lib/leads';
 import type { Payment, RunningCost } from '@/lib/money';
+import type { Routine, RoutineCheck } from '@/lib/routines';
 import type { Client, Project } from '@/lib/projects';
-import type { Goal, SessionLog, Task } from '@/store/useStore';
+import type { SessionLog, Task } from '@/store/useStore';
 import { hasRole, roleIn, type Area, type Member, type Profile, type Role, type Workspace, type WorkspaceColor, type WorkspaceKind } from '@/lib/workspaces';
 import { features } from '@/config/features';
 
@@ -29,6 +33,7 @@ const toTask = (row: any): Task => ({
   workspaceId: row.workspace_id,
   areaId: row.area_id ?? undefined,
   projectId: row.project_id ?? undefined,
+  estimateMinutes: row.estimate_minutes ?? undefined,
   assigneeId: row.assignee_id ?? undefined,
   title: row.title,
   status: row.status,
@@ -40,24 +45,7 @@ const toTask = (row: any): Task => ({
   goalId: row.goal_id ?? undefined,
 });
 
-const toGoal = (row: any): Goal => ({
-  id: row.id,
-  workspaceId: row.workspace_id,
-  title: row.title,
-  status: row.status,
-  horizon: row.horizon,
-  createdAt: row.created_at,
-  targetDate: row.target_date ?? undefined,
-  completedAt: row.completed_at ?? undefined,
-  area: row.area ?? undefined,
-  why: row.why ?? undefined,
-  notes: row.notes ?? undefined,
-  metricLabel: row.metric_label ?? undefined,
-  currentValue: row.current_value ?? undefined,
-  targetValue: row.target_value ?? undefined,
-});
-
-const toWorkspace = (row: any): Omit<Workspace, 'canSeeMoney' | 'hasDocuments'> => ({
+const toWorkspace = (row: any): Omit<Workspace, 'canSeeMoney'> => ({
   id: row.id,
   name: row.name,
   slug: row.slug,
@@ -107,25 +95,6 @@ export function sessionToDb(session: SessionLog, userId: string) {
   };
 }
 
-export function goalToDb(goal: Goal, userId: string) {
-  return {
-    id: goal.id,
-    user_id: userId,
-    title: goal.title,
-    status: goal.status,
-    horizon: goal.horizon,
-    created_at: goal.createdAt,
-    target_date: goal.targetDate ?? null,
-    completed_at: goal.completedAt ?? null,
-    area: goal.area ?? null,
-    why: goal.why ?? null,
-    notes: goal.notes ?? null,
-    metric_label: goal.metricLabel ?? null,
-    current_value: goal.currentValue ?? null,
-    target_value: goal.targetValue ?? null,
-  };
-}
-
 const TASK_COLUMNS: Record<keyof Task, string> = {
   id: 'id',
   userId: 'user_id',
@@ -133,6 +102,7 @@ const TASK_COLUMNS: Record<keyof Task, string> = {
   areaId: 'area_id',
   projectId: 'project_id',
   assigneeId: 'assignee_id',
+  estimateMinutes: 'estimate_minutes',
   title: 'title',
   status: 'status',
   priority: 'priority',
@@ -257,6 +227,48 @@ const DOC_COLUMNS: Record<keyof Doc, string> = {
   updatedAt: 'updated_at',
 };
 
+const EVENT_COLUMNS: Record<keyof CalendarEvent, string> = {
+  id: 'id',
+  workspaceId: 'workspace_id',
+  userId: 'user_id',
+  kind: 'kind',
+  title: 'title',
+  date: 'event_date',
+  startsAt: 'starts_at',
+  endsAt: 'ends_at',
+  taskId: 'task_id',
+  place: 'place',
+  notes: 'notes',
+};
+
+const GOAL_COLUMNS: Record<keyof Goal, string> = {
+  id: 'id',
+  userId: 'user_id',
+  workspaceId: 'workspace_id',
+  title: 'title',
+  status: 'status',
+  createdAt: 'created_at',
+  completedAt: 'completed_at',
+  targetDate: 'target_date',
+  why: 'why',
+  metricLabel: 'metric_label',
+  currentValue: 'current_value',
+  targetValue: 'target_value',
+};
+
+const ROUTINE_COLUMNS: Record<keyof Routine, string> = {
+  id: 'id',
+  userId: 'user_id',
+  name: 'name',
+  part: 'part',
+  days: 'days',
+  timesPerWeek: 'times_per_week',
+  goalId: 'goal_id',
+  pausedAt: 'paused_at',
+};
+
+const CHECK_COLUMNS: Record<keyof RoutineCheck, string> = { routineId: 'routine_id', userId: 'user_id', doneOn: 'done_on' };
+
 /** Only the keys present are sent; a key set to undefined clears its column. */
 function toRow<T extends object>(columns: Record<keyof T, string>, patch: Partial<T>): Record<string, unknown> {
   return Object.fromEntries((Object.keys(patch) as (keyof T)[]).map((key) => [columns[key], patch[key] ?? null]));
@@ -267,6 +279,12 @@ function fromRow<T extends object>(columns: Record<keyof T, string>, row: any): 
     (Object.keys(columns) as (keyof T)[]).map((key) => [key, row[columns[key]] ?? undefined])
   ) as T;
 }
+
+/** Postgres answers times as 14:00:00. */
+const toEvent = (row: any): CalendarEvent => {
+  const event = fromRow<CalendarEvent>(EVENT_COLUMNS, row);
+  return { ...event, startsAt: event.startsAt.slice(0, 5), endsAt: event.endsAt.slice(0, 5) };
+};
 
 export const taskPatchToDb = (patch: Partial<Task>) => toRow<Task>(TASK_COLUMNS, patch);
 
@@ -288,12 +306,12 @@ async function readAll(
 }
 
 /**
- * Null when the table does not exist yet, so the app keeps working between
+ * Empty when the table does not exist yet, so the app keeps working between
  * updating the code and applying the matching migration.
  */
-async function readIfPresent(page: Parameters<typeof readAll>[0]): Promise<any[] | null> {
+async function readIfPresent(page: Parameters<typeof readAll>[0]): Promise<any[]> {
   const { error } = await page(0, 0);
-  return error?.code === 'PGRST205' || error?.code === '42P01' ? null : readAll(page);
+  return error?.code === 'PGRST205' || error?.code === '42P01' ? [] : readAll(page);
 }
 
 export type AppData = {
@@ -308,8 +326,11 @@ export type AppData = {
   leads: Lead[];
   outreach: Outreach[];
   documents: Doc[];
+  events: CalendarEvent[];
   tasks: Task[];
   goals: Goal[];
+  routines: Routine[];
+  routineChecks: RoutineCheck[];
   sessions: SessionLog[];
 };
 
@@ -319,7 +340,7 @@ export async function loadAppData(userId: string): Promise<AppData> {
   const account = await db.rpc('ensure_my_account');
   throwIfError(account.error);
 
-  const [workspaces, members, profiles, areas, clients, projects, payments, costs, leads, outreach, documents, tasks, goals, sessions] = await Promise.all([
+  const [workspaces, members, profiles, areas, clients, projects, payments, costs, leads, outreach, documents, events, tasks, goals, routines, routineChecks, sessions] = await Promise.all([
     readAll((a, b) => db.from('workspaces').select('*').order('id').range(a, b)),
     readAll((a, b) => db.from('workspace_members').select('*').order('workspace_id').order('user_id').range(a, b)),
     readAll((a, b) => db.from('profiles').select('*').order('id').range(a, b)),
@@ -330,11 +351,13 @@ export async function loadAppData(userId: string): Promise<AppData> {
     readAll((a, b) => db.from('running_costs').select('*').order('name').order('id').range(a, b)),
     readAll((a, b) => db.from('leads').select('*').order('name').order('id').range(a, b)),
     readAll((a, b) => db.from('outreach').select('*').order('sent_on').order('id').range(a, b)),
-    readIfPresent((a, b) => db.from('documents').select('*').order('name').order('id').range(a, b)),
+    readAll((a, b) => db.from('documents').select('*').order('name').order('id').range(a, b)),
+    readAll((a, b) => db.from('events').select('*').order('event_date').order('id').range(a, b)),
     readAll((a, b) => db.from('tasks').select('*').order('created_at').order('id').range(a, b)),
-    features.goals
-      ? readAll((a, b) => db.from('goals').select('*').eq('user_id', userId).order('created_at').order('id').range(a, b))
-      : [],
+    readAll((a, b) => db.from('goals').select('*').order('created_at').order('id').range(a, b)),
+    readIfPresent((a, b) => db.from('routines').select('*').order('name').order('id').range(a, b)),
+    // Screens look back four weeks; older days stay in the database.
+    readIfPresent((a, b) => db.from('routine_checks').select('*').gte('done_on', localDate(-35)).order('done_on').order('routine_id').range(a, b)),
     features.gym
       ? readAll((a, b) => db.from('gym_sessions').select('*').eq('user_id', userId).order('date').order('id').range(a, b))
       : [],
@@ -345,7 +368,6 @@ export async function loadAppData(userId: string): Promise<AppData> {
     workspaces: workspaces.map((row) => ({
       ...toWorkspace(row),
       canSeeMoney: hasRole(roleIn(memberships, row.id, userId), 'admin'),
-      hasDocuments: documents !== null,
     })),
     members: memberships,
     profiles: profiles.map(toProfile),
@@ -356,9 +378,12 @@ export async function loadAppData(userId: string): Promise<AppData> {
     costs: costs.map((row) => fromRow<RunningCost>(COST_COLUMNS, row)),
     leads: leads.map((row) => fromRow<Lead>(LEAD_COLUMNS, row)),
     outreach: outreach.map((row) => fromRow<Outreach>(OUTREACH_COLUMNS, row)),
-    documents: (documents ?? []).map((row) => fromRow<Doc>(DOC_COLUMNS, row)),
+    documents: documents.map((row) => fromRow<Doc>(DOC_COLUMNS, row)),
+    events: events.map(toEvent),
     tasks: tasks.map(toTask),
-    goals: goals.map(toGoal),
+    goals: goals.map((row) => fromRow<Goal>(GOAL_COLUMNS, row)),
+    routines: routines.map((row) => fromRow<Routine>(ROUTINE_COLUMNS, row)),
+    routineChecks: routineChecks.map((row) => fromRow<RoutineCheck>(CHECK_COLUMNS, row)),
     sessions: sessions.map(toSession),
   };
 }
@@ -402,6 +427,9 @@ export const costsTable = records<RunningCost>('running_costs', COST_COLUMNS);
 export const leadsTable = records<Lead>('leads', LEAD_COLUMNS);
 export const outreachTable = records<Outreach>('outreach', OUTREACH_COLUMNS);
 
+export const goalsTable = records<Goal>('goals', GOAL_COLUMNS);
+export const routinesTable = records<Routine>('routines', ROUTINE_COLUMNS);
+export const eventsTable = records<CalendarEvent>('events', EVENT_COLUMNS);
 export const documentsTable = records<Doc>('documents', DOC_COLUMNS);
 
 /**
@@ -419,6 +447,15 @@ export async function saveDocument(doc: Doc): Promise<Doc> {
   throwIfError(error);
   if (!data) throw new Error('Not saved: this document was changed or deleted somewhere else. Copy your text, then reload the page.');
   return fromRow<Doc>(DOC_COLUMNS, data);
+}
+
+/** Safe to repeat: the same day may already be ticked, or not, on another device. */
+export async function setRoutineCheck(check: RoutineCheck, done: boolean) {
+  const table = createClient().from('routine_checks');
+  const { error } = done
+    ? await table.upsert(toRow<RoutineCheck>(CHECK_COLUMNS, check), { onConflict: 'routine_id,done_on', ignoreDuplicates: true })
+    : await table.delete().eq('routine_id', check.routineId).eq('done_on', check.doneOn);
+  throwIfError(error);
 }
 
 export async function createWorkspace(name: string, kind: WorkspaceKind, color: WorkspaceColor): Promise<string> {

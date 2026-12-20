@@ -3,16 +3,18 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import type { CalendarEvent } from '@/lib/calendar';
 import type { Doc } from '@/lib/documents';
+import type { Goal } from '@/lib/goals';
 import type { Lead, Outreach } from '@/lib/leads';
 import type { Payment, RunningCost } from '@/lib/money';
 import type { Client, Project } from '@/lib/projects';
+import type { Routine, RoutineCheck } from '@/lib/routines';
 import type { Area, Member, Profile, Workspace } from '@/lib/workspaces';
 
 // === Tasks slice types ===
 export type TaskPriority = 'high' | 'medium' | 'low';
 export type TaskStatus = 'open' | 'done' | 'cancelled';
-export type TaskArea = 'health' | 'finance' | 'growth' | 'work' | 'personal';
 
 export type Task = {
   id: string;
@@ -22,6 +24,7 @@ export type Task = {
   dueDate?: string;      // 'YYYY-MM-DD' local date
   completedAt?: string;  // ISO datetime
   createdAt: string;     // ISO datetime
+  estimateMinutes?: number;
   notes?: string;
   goalId?: string;
   userId: string;        // author
@@ -37,35 +40,6 @@ export type TasksSlice = {
   addTask: (task: Task) => void;
   updateTask: (id: string, patch: Partial<Task>) => void;
   deleteTask: (id: string) => void;
-};
-
-// === Goals slice types ===
-export type GoalStatus = 'active' | 'paused' | 'done' | 'dropped';
-export type GoalHorizon = 'quarter' | 'year' | 'long-term';
-
-export type Goal = {
-  id: string;
-  workspaceId?: string;  // set by the database when omitted
-  title: string;
-  status: GoalStatus;
-  horizon: GoalHorizon;
-  createdAt: string;
-  targetDate?: string;
-  completedAt?: string;
-  area?: TaskArea;
-  why?: string;
-  notes?: string;
-  metricLabel?: string;
-  currentValue?: number;
-  targetValue?: number;
-};
-
-export type GoalsSlice = {
-  goals: Goal[];
-  hydrate: (goals: Goal[]) => void;
-  addGoal: (goal: Goal) => void;
-  updateGoal: (id: string, patch: Partial<Goal>) => void;
-  deleteGoal: (id: string) => void;
 };
 
 // === Gym slice types ===
@@ -112,6 +86,10 @@ export type WorkspacesSlice = {
   leads: Lead[];
   outreach: Outreach[];
   documents: Doc[];
+  events: CalendarEvent[];
+  goals: Goal[];
+  routines: Routine[];
+  routineChecks: RoutineCheck[];
 };
 
 export const EMPTY_DIRECTORY: WorkspacesSlice = {
@@ -126,6 +104,10 @@ export const EMPTY_DIRECTORY: WorkspacesSlice = {
   leads: [],
   outreach: [],
   documents: [],
+  events: [],
+  goals: [],
+  routines: [],
+  routineChecks: [],
 };
 
 // === App-wide state ===
@@ -142,7 +124,6 @@ type AppState = {
   // Modules
   gym: GymSlice;
   tasks: TasksSlice;
-  goals: GoalsSlice;
   directory: WorkspacesSlice;
   setDirectory: (patch: Partial<WorkspacesSlice>) => void;
 };
@@ -218,36 +199,6 @@ export const useStore = create<AppState>()(
           })),
       },
 
-      goals: {
-        goals: [],
-        hydrate: (goals) => set((s) => ({ goals: { ...s.goals, goals } })),
-        addGoal: (goal) =>
-          set((s) => ({ goals: { ...s.goals, goals: [...s.goals.goals, goal] } })),
-        updateGoal: (id, patch) =>
-          set((s) => ({
-            goals: {
-              ...s.goals,
-              goals: s.goals.goals.map((g) => {
-                if (g.id !== id) return g;
-                const completedAt =
-                  patch.status === 'done' && !g.completedAt
-                    ? new Date().toISOString()
-                    : patch.status && patch.status !== 'done'
-                    ? undefined
-                    : g.completedAt;
-                return { ...g, ...patch, completedAt };
-              }),
-            },
-          })),
-        deleteGoal: (id) =>
-          set((s) => ({
-            goals: { ...s.goals, goals: s.goals.goals.filter((g) => g.id !== id) },
-            tasks: {
-              ...s.tasks,
-              tasks: s.tasks.tasks.map((t) => (t.goalId === id ? { ...t, goalId: undefined } : t)),
-            },
-          })),
-      },
     }),
     {
       name: 'lifeos-theme',

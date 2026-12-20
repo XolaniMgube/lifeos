@@ -41,9 +41,7 @@ export async function proxy(request: NextRequest) {
   if (!user) return pathname === '/login' ? response : redirectTo('/login');
   if (pathname === '/login') return redirectTo('/');
 
-  const isPausedModule =
-    (!features.gym && pathname.startsWith('/gym')) || (!features.goals && pathname.startsWith('/goals'));
-  if (isPausedModule) return redirectTo('/');
+  if (!features.gym && pathname.startsWith('/gym')) return redirectTo('/');
 
   return response;
 }

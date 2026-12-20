@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { wsStyle } from '@/components/workspace/WorkspaceMark';
 import { formatDay } from '@/lib/dates';
-import type { weekAhead } from '@/lib/tasks';
+import { dayLoad, eventsOn, type CalendarEvent } from '@/lib/calendar';
+import { formatMinutes, type weekAhead } from '@/lib/tasks';
 import { quickEdit } from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { useUi } from '@/store/useUi';
@@ -11,10 +12,12 @@ import { useUi } from '@/store/useUi';
 /** The next seven days. Choose one to see its work, or drop a task on it. */
 export function WeekStrip({
   week,
+  events,
   selected,
   onSelect,
 }: {
   week: ReturnType<typeof weekAhead>;
+  events: CalendarEvent[];
   selected: string;
   onSelect: (date: string) => void;
 }) {
@@ -26,12 +29,14 @@ export function WeekStrip({
     <div role="group" aria-label="Next seven days" className="card mb-5 grid grid-cols-7 gap-1 p-1.5">
       {week.map(({ date, tasks }, index) => {
         const isSelected = date === selected;
+        const minutes = dayLoad(date, tasks, events);
+        const booked = eventsOn(events, date).length;
         const isTarget = dragged && over === date;
         return (
           <button
             key={date}
             aria-pressed={isSelected}
-            aria-label={`${index ? formatDay(date) : 'Today'}, ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`}
+            aria-label={`${index ? formatDay(date) : 'Today'}, ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}${booked ? `, ${booked} in the calendar` : ''}${minutes ? `, about ${formatMinutes(minutes)}` : ''}`}
             onClick={() => onSelect(date)}
             onDragOver={(event) => {
               if (!dragged) return;
@@ -64,6 +69,7 @@ export function WeekStrip({
                 <Dot key={task.id} workspaceId={task.workspaceId} plain={isSelected} />
               ))}
               {tasks.length > 0 && <span className="ml-0.5 hidden text-2xs tabular-nums sm:inline">{tasks.length}</span>}
+              {minutes > 0 && <span className="hidden whitespace-nowrap text-2xs tabular-nums xl:inline">{tasks.length > 0 && '· '}{formatMinutes(minutes)}</span>}
             </span>
           </button>
         );

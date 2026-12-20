@@ -1,7 +1,7 @@
 # Progress
 
-**Current state:** Phases 0 and 1 complete. Connected to the hosted Supabase project `life-os` with all migrations applied (19 December 2026).
-**In progress:** moving Lumina Cube's operations from Notion into the app, which replaces it. Tasks, clients, projects, payments, running costs, leads and documents are all in the hosted database. Next: a time estimate on tasks.
+**Current state:** Phases 0 and 1 complete. Connected to the hosted Supabase project `life-os` with all migrations applied (20 December 2026).
+**Last finished:** goals and routines. Before that, the calendar: month view, meetings, blocked time, and the day's schedule on My Day; and moving Lumina Cube's operations from Notion into the app, which replaces it. Tasks, clients, projects, payments, running costs, leads, documents and time estimates are all in the hosted database. The Notion move is complete.
 **Live app:** Vercel, deployed from `main`. Its two Supabase settings are built in, so changing them needs a redeploy.
 
 ## Hosted database
@@ -10,7 +10,7 @@ The app first used another Supabase project, `ogsokfbhejtjephqigir`. It was unre
 
 ## Phase 0: audit
 
-**Found working and kept:** tasks, login, theme, visual identity, save-status feedback, Goals and Training (both switched off in `src/config/features.ts`).
+**Found working and kept:** tasks, login, theme, visual identity, save-status feedback, Goals (replaced on 20 December 2026) and Training (switched off in `src/config/features.ts`).
 
 | Finding | Outcome |
 | --- | --- |
@@ -50,17 +50,16 @@ One-time import; Notion then becomes an archive. No credentials are copied.
 
 ## Backlog
 
-**Phase 2, strategic planning.** Extend `goals` with parent, period (year, quarter, month, week), start date, success criteria and the six statuses; goal metrics; annual, quarterly, monthly and weekly planners; metric progress shown separately from task completion. Replaces the current Goals page.
+**Phase 2, strategic planning.** Extend `goals` with parent, period (year, quarter, month, week), start date, success criteria and the six statuses; goal metrics; annual, quarterly, monthly and weekly planners; metric progress shown separately from task completion. A simple Goals page is done (20 December 2026); the owner wants it kept small, so add from this list only when asked.
 
 **Phase 3, execution.** Private inbox and triage; projects, milestones, list and board; the eight task statuses and Critical priority; estimates, tags, dependencies; **Definition of Done** with required items and a recorded override; recurring tasks and templates; bulk actions.
 
-**Phase 4, daily execution.** Time blocks separate from deadlines; day, week, month and agenda calendar with drag and resize; availability profiles (Telkom office, home, weekend, leave); conflicts and capacity; My Day schedule, "now" and "next", three primary outcomes.
+**Phase 4, daily execution.** Done on 20 December 2026: time blocks separate from deadlines, month and day calendar with drag, conflicts, hours per day, My Day schedule with "now". Still open: week view and resizing, repeating meetings, reminders; availability profiles (Telkom office, home, weekend, leave), which the owner does not need for now because their days have no fixed pattern; three primary outcomes.
 
-**Phase 5, review and learning.** Planning and review wizards with history; learning programs; habits and routines; notifications; reports.
+**Phase 5, review and learning.** Planning and review wizards with history; learning programs; habits and routines (done 20 December 2026); notifications; reports.
 
-**Requested from the owner's December lists (19 December 2026), not started.**
-- Time estimate field on tasks. Nine imported tasks carry theirs in the notes as "Estimate: N hours" and should be moved across
-- To revisit: "Speaking" and "Reading" were not imported. They look like habits and need a frequency and an amount
+**Requested from the owner's December lists (19 December 2026), not finished.**
+- "Speaking" and "Reading" became daily routines on 20 December 2026
 - Automated outreach email (the owner wants to send by hand for now), to raise the target from 10 to 100 a weekday. Leads already record opt-outs and every email sent. Still needs consent, opt-out and contact history from the start (POPIA section 69). Legal advice first
 
 **Later.** CRM, invoices, Google Calendar sync, AI-assisted planning.

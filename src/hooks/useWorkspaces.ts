@@ -52,6 +52,17 @@ export function useWritableWorkspaces(): Workspace[] {
   );
 }
 
+/** My own meetings and blocked time, in one workspace or in all active ones. */
+export function useMyEvents(workspaceId: string | null = null) {
+  const events = useStore((s) => s.directory.events);
+  const userId = useStore((s) => s.userId);
+  const workspaces = useWorkspaces();
+  return useMemo(() => {
+    const shown = new Set(workspaces.filter((w) => !workspaceId || w.id === workspaceId).map((w) => w.id));
+    return events.filter((e) => e.userId === userId && shown.has(e.workspaceId));
+  }, [events, userId, workspaces, workspaceId]);
+}
+
 /** Live numbers for the sidebar: my day, and all open work per workspace. */
 export function useOpenCounts() {
   const tasks = useStore((s) => s.tasks.tasks);

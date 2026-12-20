@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { DataStatusPanel } from '@/components/DataStatusPanel';
 import { SaveIndicator } from '@/components/SaveIndicator';
 import { Toast } from '@/components/Toast';
+import { EventPanel } from '@/components/calendar/EventPanel';
 import { QuickAdd } from '@/components/tasks/QuickAdd';
 import { TaskPanel } from '@/components/tasks/TaskPanel';
 import { Page } from '@/components/ui/Page';
@@ -74,6 +75,7 @@ function Overlays() {
   return (
     <>
       {task && <TaskPanel key={task.id} task={task} onClose={() => ui.openTask(null)} />}
+      {ui.openEvent && <EventPanel event={ui.openEvent} onClose={() => ui.setOpenEvent(null)} />}
       {ui.quickAdd && <QuickAdd defaults={ui.quickAdd} onClose={() => setQuickAdd(null)} />}
       {ui.paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       {ui.newWorkspaceOpen && <NewWorkspaceDialog onClose={() => ui.setNewWorkspaceOpen(false)} />}

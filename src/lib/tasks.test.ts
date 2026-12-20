@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '@/store/useStore';
 import { formatDue } from './dates';
 import { taskPatchToDb } from './db';
-import { completedPerDay, groupTasks, isMine, moveToWorkspace, summarize, weekAhead, withCompletion } from './tasks';
+import { completedPerDay, formatMinutes, groupTasks, isMine, moveToWorkspace, summarize, totalEstimate, weekAhead, withCompletion } from './tasks';
 import { findWorkspace, hasRole, workspaceKey, type Workspace } from './workspaces';
 
 const TODAY = '2026-12-19';
@@ -127,4 +127,9 @@ describe('workspaces', () => {
     expect(hasRole('viewer', 'member')).toBe(false);
     expect(hasRole(undefined, 'viewer')).toBe(false);
   });
+});
+
+it('adds up the time needed, and says how many tasks do not tell', () => {
+  expect(totalEstimate([task({ estimateMinutes: 90 }), task({ estimateMinutes: 45 }), task()])).toEqual({ minutes: 135, missing: 1 });
+  expect([45, 60, 90, 1440].map(formatMinutes)).toEqual(['45m', '1h', '1h 30m', '24h']);
 });

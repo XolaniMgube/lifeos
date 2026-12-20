@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { CalendarEvent } from '@/lib/calendar';
 import type { Doc } from '@/lib/documents';
 import type { QueueStatus } from '@/lib/patchQueue';
 
@@ -16,6 +17,9 @@ type UiState = {
   setWorkspaceOpen: (id: string, open: boolean) => void;
   openTaskId: string | null;
   openTask: (id: string | null) => void;
+  /** The meeting or block being added or changed. */
+  openEvent: Partial<CalendarEvent> | null;
+  setOpenEvent: (event: Partial<CalendarEvent> | null) => void;
   quickAdd: QuickAddDefaults | null;
   setQuickAdd: (defaults: QuickAddDefaults | null) => void;
   paletteOpen: boolean;
@@ -43,6 +47,8 @@ export const useUi = create<UiState>()(
       setWorkspaceOpen: (id, open) => set((s) => ({ workspaceOpen: { ...s.workspaceOpen, [id]: open } })),
       openTaskId: null,
       openTask: (openTaskId) => set({ openTaskId }),
+      openEvent: null,
+      setOpenEvent: (openEvent) => set({ openEvent }),
       quickAdd: null,
       setQuickAdd: (quickAdd) => set({ quickAdd }),
       paletteOpen: false,

@@ -13,7 +13,9 @@ A private web app with one user today. It keeps separate **workspaces** (Persona
 | Screen | Route | Does |
 | --- | --- | --- |
 | My Day | `/` | Today's tasks across workspaces, seven-day strip, drag to reschedule, progress |
+| Calendar | `/calendar` | Month of meetings, blocked time and due tasks; the chosen day's schedule and total hours; drag to another day |
 | All my tasks | `/tasks` | Views (open, today, upcoming, completed), search, filters |
+| Goals and routines | `/goals` | Goals by workspace with progress and next steps; personal routines with the last four weeks. Today's routines are ticked on My Day |
 | Overview | `/w/[workspace]` | Headline numbers, tasks needing attention, open work by department, completions chart |
 | Tasks | `/w/[workspace]/tasks` | The same task list, filtered to one workspace |
 | Projects | `/w/[workspace]/projects`, `…/projects/[project]` | Grouped by stage; next action, tasks, dates, links, notes |
@@ -24,9 +26,9 @@ A private web app with one user today. It keeps separate **workspaces** (Persona
 | Departments / Life areas | `/w/[workspace]/areas` | Add, rename, reorder, archive |
 | Settings | `/w/[workspace]/settings`, `/settings` | Name, colour, members and roles; account and theme |
 
-Also: quick add (Alt+N), search (Ctrl+K), task side panel, undo, phone layout. Goals and gym pages exist but are switched off.
+Also: quick add (Alt+N), search (Ctrl+K), task side panel, undo, phone layout. The gym pages exist but are switched off.
 
-**Does not exist:** invoices, sending email, subtasks, tags, time estimates, recurring tasks, file uploads, notifications.
+**Does not exist:** invoices, sending email, subtasks, tags, recurring tasks or meetings, file uploads, reminders and notifications, Google Calendar sync.
 
 ## Data model
 
@@ -35,7 +37,7 @@ Also: quick add (Alt+N), search (Ctrl+K), task side panel, undo, phone layout. G
 | `workspaces` | name, slug, kind (`personal`, `business`), color, currency, timezone, has_clients, outreach_target, archived_at | Personal ones can never have a second member |
 | `workspace_members` | workspace_id, user_id, role (`owner`, `admin`, `member`, `viewer`) | |
 | `areas` | workspace_id, name, description, sort_order, archived_at | Called departments in business workspaces |
-| `tasks` | workspace_id, area_id, title, notes, status (`open`, `done`, `cancelled`), priority (`high`, `medium`, `low`), due_date, completed_at, assignee_id, goal_id, project_id | Dates are `YYYY-MM-DD`, without a time |
+| `tasks` | workspace_id, area_id, title, notes, status (`open`, `done`, `cancelled`), priority (`high`, `medium`, `low`), due_date, completed_at, estimate_minutes, assignee_id, goal_id, project_id | Dates are `YYYY-MM-DD`, without a time |
 | `clients` | workspace_id, name, contact_person, email, phone, industry, location, website, source, relationship, last_contact, notes | Names are unique in a workspace |
 | `projects` | workspace_id, client_id, name, status (`prospect`, `scoping`, `active`, `waiting`, `delivered`, `maintenance`, `stalled`, `dropped`), next_action, type, payment_status (`paid`, `partial`, `outstanding`, `portfolio`), quoted, referral_cut, booked_under, started_on, delivered_on, live_url, repo_url, stack, notes | Tasks link to it through `project_id` |
 | `leads` | workspace_id, name, stage (`new`, `emailed`, `followed_up`, `replied`, `quote`, `meeting`, `won`, `no_response`, `not_interested`), priority, contact_person, email, email_confidence, phone, website, website_status, socials, industry, location, source, pitch, offer, services, next_follow_up, latest_response, opted_out_on, client_id, notes | Names and emails are unique in a workspace |
@@ -43,7 +45,10 @@ Also: quick add (Alt+N), search (Ctrl+K), task side panel, undo, phone layout. G
 | `payments` | workspace_id, project_id, reference, amount, received_on, paid_into (`business`, `personal`, `cash`), tax_treatment (`company`, `personal`, `undeclared`, `loan`, `review`), invoice_issued, proof_on_file, notes | Owner and administrators only |
 | `running_costs` | workspace_id, name, category, billing (`monthly`, `annual`, `usage`, `free`), amount, notes | Owner and administrators only |
 | `documents` | workspace_id, name, category, version, reviewed_on, body (Markdown) | Names are unique in a workspace |
-| `goals` | workspace_id, title, status, horizon, target_date, metric fields | Screen switched off |
+| `events` | workspace_id, kind (`meeting`, `focus`), title, event_date, starts_at, ends_at, task_id, place, notes | One day only, local time |
+| `goals` | workspace_id, title, status (`active`, `paused`, `done`, `dropped`), why, target_date, metric_label, current_value, target_value | `paused` is shown as Later; `metric_label` `ZAR` means money |
+| `routines` | user_id, name, part (`morning`, `day`, `evening`), days (1 is Monday), times_per_week, goal_id, paused_at | Private to the person, not in a workspace |
+| `routine_checks` | routine_id, done_on | One row per day done |
 | `profiles` | display_name, email | |
 | `gym_sessions` | personal only | Screen switched off |
 
@@ -51,7 +56,7 @@ Also: quick add (Alt+N), search (Ctrl+K), task side panel, undo, phone layout. G
 
 ## Rules every new feature must follow
 
-1. **Every business record belongs to one workspace** (`workspace_id`), with Row Level Security based on membership and role. A link between two records must be impossible across workspaces, enforced in the database.
+1. **Every record belongs to one workspace** (`workspace_id`), except private ones that belong to a person, such as routines, with Row Level Security based on membership and role. A link between two records must be impossible across workspaces, enforced in the database.
 2. **Schema changes are new migration files**, tested locally first. Existing data is never deleted or overwritten. The owner approves each change to the live database.
 3. **No passwords, API keys, client logins or card numbers** in records, notes or prompts. Store where a credential is kept, not the credential.
 4. **No invented data.** No sample records or made-up figures. A feature counts as done only when it saves real data.
@@ -60,7 +65,7 @@ Also: quick add (Alt+N), search (Ctrl+K), task side panel, undo, phone layout. G
 
 ## Already planned
 
-Milestones, task estimates, recurring tasks, then calendar time blocks. Automated outreach email must record consent, opt-outs and past contact (POPIA section 69). Details: `docs/PROGRESS.md`.
+Milestones and recurring tasks. Automated outreach email must record consent, opt-outs and past contact (POPIA section 69). Details: `docs/PROGRESS.md`.
 
 ## How to write the prompts
 

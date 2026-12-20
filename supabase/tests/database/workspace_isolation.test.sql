@@ -78,6 +78,13 @@ insert into outreach (user_id, workspace_id, lead_id, business, kind, sent_on)
 insert into documents (id, user_id, workspace_id, name, body) values
   ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', pg_temp.id('biz'), 'Tap Prices', 'R1'),
   ('60000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', pg_temp.id('personal'), 'Private Diary', 'secret');
+insert into events (id, user_id, workspace_id, kind, title, event_date, starts_at, ends_at, task_id) values
+  ('70000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', pg_temp.id('biz'), 'focus', 'Tap Focus', '2026-04-01', '14:00', '16:00', 'tap-biz'),
+  ('70000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', pg_temp.id('personal'), 'meeting', 'Private Visit', '2026-04-01', '09:00', '10:00', null);
+insert into routines (id, user_id, name, goal_id) values
+  ('80000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Private habit', 'tap-g-biz');
+insert into routine_checks (routine_id, user_id, done_on) values
+  ('80000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '2026-04-01');
 
 -- ── Business member vs. the owner's personal data ────────────
 select pg_temp.login(2);
@@ -124,6 +131,8 @@ select lives_ok($$ insert into tasks (id, user_id, title, created_at, workspace_
   values ('tap-member', '10000000-0000-0000-0000-000000000002', 'Mine', now()::text, pg_temp.id('biz'), '10000000-0000-0000-0000-000000000002') $$,
   'member can create and take a business task');
 select isnt_empty($$ update tasks set title = 'Edited' where id = 'tap-biz' returning id $$, 'member can edit a business task');
+select isnt_empty($$ update tasks set estimate_minutes = 90 where id = 'tap-biz' returning id $$, 'member can estimate a task');
+select throws_ok($$ update tasks set estimate_minutes = 0 where id = 'tap-biz' $$, '23514', null, 'an estimate is more than nothing');
 select is_empty($$ delete from tasks where id = 'tap-biz' returning id $$, 'member cannot delete someone else''s task');
 select throws_ok($$ update tasks set user_id = '10000000-0000-0000-0000-000000000002' where id = 'tap-biz' $$,
   '42501', null, 'member cannot take over authorship');
@@ -176,6 +185,32 @@ select throws_ok($$ insert into documents (user_id, workspace_id, name)
 select throws_ok($$ update documents set workspace_id = pg_temp.id('biz') $$, '42501', null, 'a document cannot change workspace');
 select is_empty($$ delete from documents where name = 'Tap Prices' returning id $$, 'member cannot delete someone else''s document');
 select isnt_empty($$ delete from documents where name = 'Member notes' returning id $$, 'member can delete their own document');
+select is((select string_agg(title, ',') from events), 'Tap Focus', 'member sees only business events');
+select lives_ok($$ insert into events (user_id, workspace_id, kind, title, event_date, starts_at, ends_at)
+  values ('10000000-0000-0000-0000-000000000002', pg_temp.id('biz'), 'meeting', 'Member call', '2026-04-02', '09:00', '09:30') $$, 'member can add an event');
+select throws_ok($$ insert into events (user_id, workspace_id, kind, title, event_date, starts_at, ends_at)
+  values ('10000000-0000-0000-0000-000000000002', pg_temp.id('personal'), 'meeting', 'x', '2026-04-02', '09:00', '09:30') $$, '42501', null, 'member cannot add an event to a workspace they are not in');
+select throws_ok($$ insert into events (user_id, workspace_id, kind, title, event_date, starts_at, ends_at)
+  values ('10000000-0000-0000-0000-000000000001', pg_temp.id('biz'), 'meeting', 'x', '2026-04-02', '09:00', '09:30') $$, '42501', null, 'member cannot add an event as someone else');
+select throws_ok($$ update events set ends_at = '08:00' where title = 'Member call' $$, '23514', null, 'an event cannot end before it starts');
+select throws_ok($$ update events set task_id = 'tap-personal' where title = 'Member call' $$, '23503', null, 'an event cannot link to a task in another workspace');
+select throws_ok($$ update events set workspace_id = pg_temp.id('personal') where title = 'Member call' $$, '42501', null, 'member cannot move an event to a workspace they are not in');
+select throws_ok($$ update events set user_id = '10000000-0000-0000-0000-000000000001' $$, '42501', null, 'the author of an event cannot change');
+select is_empty($$ update events set title = 'x' where title = 'Tap Focus' returning id $$, 'member cannot change someone else''s event');
+select is_empty($$ delete from events where title = 'Tap Focus' returning id $$, 'member cannot delete someone else''s event');
+select isnt_empty($$ delete from events where title = 'Member call' returning id $$, 'member can delete their own event');
+select is((select count(*)::int from routines) + (select count(*)::int from routine_checks), 0, 'routines stay private, also between members');
+select lives_ok($$ insert into routines (id, user_id, name) values ('80000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'Walk') $$, 'anyone can keep routines');
+select lives_ok($$ insert into routine_checks (routine_id, user_id, done_on) values ('80000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', '2026-04-01') $$, 'a day can be ticked');
+select throws_ok($$ insert into routine_checks (routine_id, user_id, done_on) values ('80000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', '2026-04-01') $$, '23505', null, 'a day counts once');
+select throws_ok($$ insert into routine_checks (routine_id, user_id, done_on) values ('80000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', '2026-04-02') $$, '23503', null, 'nobody can tick someone else''s routine');
+select throws_ok($$ insert into routines (user_id, name) values ('10000000-0000-0000-0000-000000000001', 'x') $$, '42501', null, 'nobody can add a routine for someone else');
+select throws_ok($$ update routines set goal_id = 'tap-g-biz' $$, '23503', null, 'a routine only links to one''s own goal');
+select throws_ok($$ update routines set days = '{0}' $$, '23514', null, 'a routine needs real days');
+select throws_ok($$ update routines set days = '{}' $$, '23514', null, 'a routine needs at least one day');
+select throws_ok($$ update routines set user_id = '10000000-0000-0000-0000-000000000001' $$, '42501', null, 'a routine cannot change owner');
+select isnt_empty($$ delete from routines returning id $$, 'a routine can be deleted');
+select is((select count(*)::int from routine_checks), 0, 'its ticked days go with it');
 insert into ids select 'member_personal', ensure_my_account();
 select throws_ok($$ update tasks set workspace_id = pg_temp.id('member_personal') where id = 'tap-biz' $$,
   '42501', null, 'member cannot move a business task into their own workspace');
@@ -213,6 +248,9 @@ select throws_ok($$ insert into outreach (user_id, workspace_id, lead_id, busine
 select is((select count(*)::int from documents), 1, 'viewer can read documents');
 select is_empty($$ update documents set body = 'x' returning id $$, 'viewer cannot edit documents');
 select is_empty($$ delete from documents returning id $$, 'viewer cannot delete documents');
+select is((select count(*)::int from events), 1, 'viewer can read events');
+select is_empty($$ update events set title = 'x' returning id $$, 'viewer cannot change events');
+select is_empty($$ delete from events returning id $$, 'viewer cannot delete events');
 
 -- ── Administrator ────────────────────────────────────────────
 select pg_temp.login(5);
@@ -254,6 +292,7 @@ select is((select count(*)::int from projects), 0, 'outsider sees no projects');
 select is((select count(*)::int from payments) + (select count(*)::int from running_costs), 0, 'outsider sees no payments or running costs');
 select is((select count(*)::int from leads) + (select count(*)::int from outreach), 0, 'outsider sees no leads or emails');
 select is((select count(*)::int from documents), 0, 'outsider sees no documents');
+select is((select count(*)::int from events), 0, 'outsider sees no events');
 select pg_temp.logout();
 set local role anon;
 select throws_ok('select * from public.clients', '42501', null, 'anonymous cannot read clients');
@@ -261,6 +300,9 @@ select throws_ok('select * from public.projects', '42501', null, 'anonymous cann
 select throws_ok('select * from public.leads', '42501', null, 'anonymous cannot read leads');
 select throws_ok('select * from public.outreach', '42501', null, 'anonymous cannot read the email log');
 select throws_ok('select * from public.documents', '42501', null, 'anonymous cannot read documents');
+select throws_ok('select * from public.events', '42501', null, 'anonymous cannot read events');
+select throws_ok('select * from public.routines', '42501', null, 'anonymous cannot read routines');
+select throws_ok('select * from public.routine_checks', '42501', null, 'anonymous cannot read ticked days');
 select throws_ok('select * from public.payments', '42501', null, 'anonymous cannot read payments');
 select throws_ok('select * from public.running_costs', '42501', null, 'anonymous cannot read running costs');
 select throws_ok('select * from public.tasks', '42501', null, 'anonymous cannot read tasks');
@@ -270,6 +312,16 @@ select throws_ok('select public.ensure_my_account()', '42501', null, 'anonymous 
 
 -- ── Owner rules and removal ──────────────────────────────────
 select pg_temp.login(1);
+update tasks set workspace_id = pg_temp.id('personal'), area_id = null, project_id = null, goal_id = null, assignee_id = null where id = 'tap-biz';
+select is((select workspace_id from events where title = 'Tap Focus'), pg_temp.id('personal'), 'blocked time follows its task to another workspace');
+update tasks set workspace_id = pg_temp.id('biz') where id = 'tap-biz';
+insert into tasks (id, user_id, title, created_at, workspace_id)
+  values ('tap-gone', '10000000-0000-0000-0000-000000000001', 'x', now()::text, pg_temp.id('biz'));
+update events set task_id = 'tap-gone' where title = 'Tap Focus';
+delete from tasks where id = 'tap-gone';
+select ok((select task_id is null and workspace_id = pg_temp.id('biz') from events where title = 'Tap Focus'), 'blocked time stays when its task is deleted');
+delete from goals where id = 'tap-g-biz';
+select ok((select goal_id is null and user_id is not null from routines where name = 'Private habit'), 'a routine stays when its goal is deleted');
 select throws_ok($$ select add_workspace_member(pg_temp.id('personal'), 'tap-member@example.test', 'viewer') $$,
   '42501', null, 'even the owner cannot share a personal workspace');
 select throws_ok($$ delete from workspace_members where workspace_id = pg_temp.id('biz') and user_id = auth.uid() $$,

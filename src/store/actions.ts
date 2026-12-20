@@ -8,10 +8,13 @@ import { animate } from '@/lib/animate';
 import { createPatchQueue, type QueueStatus } from '@/lib/patchQueue';
 import { withCompletion } from '@/lib/tasks';
 import { localDate } from '@/lib/dates';
+import type { CalendarEvent } from '@/lib/calendar';
 import { isChanged, type Doc } from '@/lib/documents';
+import type { Goal } from '@/lib/goals';
 import { afterEmail, type Lead, type Outreach } from '@/lib/leads';
 import type { Payment, RunningCost } from '@/lib/money';
 import type { Client, Project } from '@/lib/projects';
+import type { Routine } from '@/lib/routines';
 import type { Area, Role, WorkspaceColor, WorkspaceKind } from '@/lib/workspaces';
 import { EMPTY_DIRECTORY, useStore, type Task } from '@/store/useStore';
 import { useUi } from '@/store/useUi';
@@ -32,8 +35,11 @@ const clientQueue = createPatchQueue<Partial<Client>>(db.clientsTable.update, re
 const leadQueue = createPatchQueue<Partial<Lead>>(db.leadsTable.update, report);
 const queues = [taskQueue, projectQueue, clientQueue, leadQueue];
 
+let writing = 0;
+
 /** Runs a one-off change. Resolves to false, with the reason shown, if it fails. */
 async function attempt(change: () => Promise<void>): Promise<boolean> {
+  writing++;
   report({ state: 'saving' });
   try {
     await change();
@@ -42,6 +48,8 @@ async function attempt(change: () => Promise<void>): Promise<boolean> {
   } catch (error) {
     report({ state: 'error', message: error instanceof Error ? error.message : 'Could not save your change.' });
     return false;
+  } finally {
+    writing--;
   }
 }
 
@@ -66,7 +74,11 @@ async function refresh() {
   const userId = store().userId;
   if (!userId) return;
   const data = await db.loadAppData(userId);
-  if (store().userId !== userId) return; // signed out or switched account meanwhile
+  if (store().userId === userId) show(data); // not signed out or switched account meanwhile
+}
+
+function show(data: db.AppData) {
+  const { drafts } = useUi.getState();
   store().setDirectory({
     workspaces: data.workspaces,
     members: data.members,
@@ -78,11 +90,41 @@ async function refresh() {
     costs: data.costs,
     leads: data.leads,
     outreach: data.outreach,
-    documents: data.documents,
+    // A document being edited stays, even if it was deleted elsewhere: its text must not vanish.
+    documents: [...data.documents.filter((d) => !drafts[d.id]), ...directory().documents.filter((d) => drafts[d.id])],
+    events: data.events,
+    goals: data.goals,
+    routines: data.routines,
+    routineChecks: data.routineChecks,
   });
   store().tasks.hydrate(data.tasks);
-  store().goals.hydrate(data.goals);
   store().gym.hydrate(data.sessions);
+}
+
+let syncing = false;
+
+/**
+ * Fetches what changed on other devices. Never gets in the way: it waits while
+ * something is being edited or saved, and drops its answer if anything changed
+ * here in the meantime. Offline, what is on screen simply stays.
+ * Resolves to false if it had to wait, so that it can be tried again soon.
+ */
+export async function sync(): Promise<boolean> {
+  const busy = () => writing > 0 || hasUnsavedEdits() || Boolean(useUi.getState().draggingTaskId) || Boolean(document.querySelector('dialog[open]'));
+  const { userId, dataStatus, directory: before, tasks } = store();
+  if (syncing || !userId || dataStatus !== 'ready' || busy()) return false;
+  syncing = true;
+  try {
+    const data = await db.loadAppData(userId);
+    const now = store();
+    if (now.userId !== userId || now.directory !== before || now.tasks.tasks !== tasks.tasks || busy()) return false;
+    show(data);
+    return true;
+  } catch {
+    return true; // no connection: the next turn is soon enough
+  } finally {
+    syncing = false;
+  }
 }
 
 /** Leaves nothing of the previous account in memory. */
@@ -92,9 +134,8 @@ export function clearAll() {
   store().setUserEmail(null);
   store().setDirectory(EMPTY_DIRECTORY);
   store().tasks.hydrate([]);
-  store().goals.hydrate([]);
   store().gym.hydrate([]);
-  useUi.setState({ openTaskId: null, quickAdd: null, paletteOpen: false, toast: null, drafts: {}, draggingTaskId: null, save: { state: 'idle' } });
+  useUi.setState({ openTaskId: null, openEvent: null, quickAdd: null, paletteOpen: false, toast: null, drafts: {}, draggingTaskId: null, save: { state: 'idle' } });
 }
 
 export const flushEdits = async () => {
@@ -111,7 +152,7 @@ export const hasUnsavedDrafts = () =>
 // ── Tasks ────────────────────────────────────────────────────
 
 export type NewTask = Pick<Task, 'title' | 'workspaceId'> &
-  Partial<Pick<Task, 'priority' | 'dueDate' | 'areaId' | 'projectId' | 'assigneeId' | 'notes'>>;
+  Partial<Pick<Task, 'priority' | 'dueDate' | 'areaId' | 'projectId' | 'assigneeId' | 'goalId' | 'estimateMinutes' | 'notes'>>;
 
 export async function createTask(input: NewTask): Promise<boolean> {
   const userId = store().userId;
@@ -136,6 +177,11 @@ export async function createTask(input: NewTask): Promise<boolean> {
 export function editTask(id: string, patch: Partial<Task>) {
   const full = withCompletion(patch);
   store().tasks.updateTask(id, full);
+  const { workspaceId } = patch;
+  if (workspaceId) {
+    // The database moves the time blocked for it as well.
+    store().setDirectory({ events: directory().events.map((e) => (e.taskId === id ? { ...e, workspaceId } : e)) });
+  }
   // Typing is debounced; single decisions such as completing a task save at once.
   const typing = 'title' in patch || 'notes' in patch;
   taskQueue.push(id, full, typing ? 500 : 0);
@@ -155,7 +201,106 @@ export function removeTask(id: string): Promise<boolean> {
     await db.tasksTable.remove(id);
     taskQueue.drop(id);
     store().tasks.deleteTask(id);
+    store().setDirectory({ events: directory().events.map((e) => (e.taskId === id ? { ...e, taskId: undefined } : e)) });
   });
+}
+
+// ── Calendar ─────────────────────────────────────────────────
+
+/** Adds the event, or saves every field of one that exists. */
+export function saveEvent(event: CalendarEvent): Promise<boolean> {
+  const { id, workspaceId } = event;
+  return attempt(async () => {
+    if (directory().events.some((e) => e.id === id)) await db.eventsTable.update(id, { ...editable(event), workspaceId });
+    else await db.eventsTable.insert(event);
+    store().setDirectory({ events: [...directory().events.filter((e) => e.id !== id), event] });
+  });
+}
+
+export async function moveEvent(event: CalendarEvent, date: string, message: string) {
+  if (!(await saveEvent({ ...event, date }))) return;
+  useUi.getState().setToast({ message, undo: () => void saveEvent(event) });
+}
+
+export function removeEvent(id: string): Promise<boolean> {
+  return attempt(async () => {
+    await db.eventsTable.remove(id);
+    store().setDirectory({ events: directory().events.filter((e) => e.id !== id) });
+  });
+}
+
+// ── Goals and routines ───────────────────────────────────────
+
+/** Adds the goal, or replaces the one with the same id. */
+export function saveGoal(input: Goal): Promise<boolean> {
+  const goal: Goal = { ...input, completedAt: input.status === 'done' ? input.completedAt ?? new Date().toISOString() : undefined };
+  return attempt(async () => {
+    if (directory().goals.some((g) => g.id === goal.id)) {
+      await db.goalsTable.update(goal.id, editable(goal));
+      store().setDirectory({ goals: directory().goals.map((g) => (g.id === goal.id ? goal : g)) });
+    } else {
+      await db.goalsTable.insert(goal);
+      store().setDirectory({ goals: [...directory().goals, goal] });
+    }
+  });
+}
+
+/** Counts one more towards a goal, such as a finished book. */
+export async function countTowards(goal: Goal) {
+  if (!(await saveGoal({ ...goal, currentValue: (goal.currentValue ?? 0) + 1 }))) return;
+  useUi.getState().setToast({ message: `One more for ${goal.title}`, undo: () => void saveGoal(goal) });
+}
+
+/** Its tasks and routines stay; the database clears their link. */
+export function removeGoal(id: string): Promise<boolean> {
+  return attempt(async () => {
+    await db.goalsTable.remove(id);
+    store().setDirectory({
+      goals: directory().goals.filter((g) => g.id !== id),
+      routines: directory().routines.map((r) => (r.goalId === id ? { ...r, goalId: undefined } : r)),
+    });
+    store().tasks.hydrate(store().tasks.tasks.map((t) => (t.goalId === id ? { ...t, goalId: undefined } : t)));
+  });
+}
+
+/** Adds the routine, or replaces the one with the same id. */
+export function saveRoutine(routine: Routine): Promise<boolean> {
+  return attempt(async () => {
+    if (directory().routines.some((r) => r.id === routine.id)) {
+      await db.routinesTable.update(routine.id, editable(routine));
+      store().setDirectory({ routines: directory().routines.map((r) => (r.id === routine.id ? routine : r)) });
+    } else {
+      await db.routinesTable.insert(routine);
+      store().setDirectory({ routines: [...directory().routines, routine] });
+    }
+  });
+}
+
+/** The days it was done go with it. */
+export function removeRoutine(id: string): Promise<boolean> {
+  return attempt(async () => {
+    await db.routinesTable.remove(id);
+    store().setDirectory({
+      routines: directory().routines.filter((r) => r.id !== id),
+      routineChecks: directory().routineChecks.filter((c) => c.routineId !== id),
+    });
+  });
+}
+
+let ticking: Promise<void> = Promise.resolve();
+
+/** Ticks or unticks a day. Shown at once, and saved in the order of the taps. */
+export function toggleRoutine(routineId: string, doneOn: string) {
+  const check = { routineId, doneOn, userId: store().userId! };
+  const others = () => directory().routineChecks.filter((c) => c.routineId !== routineId || c.doneOn !== doneOn);
+  const done = others().length === directory().routineChecks.length;
+  const show = (on: boolean) => store().setDirectory({ routineChecks: on ? [...others(), check] : others() });
+  show(done);
+  ticking = ticking
+    .then(() => attempt(() => db.setRoutineCheck(check, done)))
+    .then((saved) => {
+      if (!saved) show(!done);
+    });
 }
 
 // ── Projects and clients ─────────────────────────────────────

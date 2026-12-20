@@ -7,7 +7,7 @@ import { PAID_INTO_LABEL, TAX_LABEL, taxYearLabel, taxYearOf, type Payment } fro
 import type { Workspace } from '@/lib/workspaces';
 import { removePayment, savePayment } from '@/store/actions';
 import { useStore } from '@/store/useStore';
-import { EditPanel } from './EditPanel';
+import { EditPanel } from '@/components/ui/EditPanel';
 
 /** What is being edited: a saved payment, or the start of a new one. */
 export type PaymentDraft = Partial<Payment>;

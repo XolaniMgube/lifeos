@@ -8,7 +8,7 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { WorkspaceList } from '@/components/workspace/WorkspaceList';
 import { useCurrentWorkspace, useWorkspaceHref } from '@/hooks/useWorkspaces';
 import { useUi } from '@/store/useUi';
-import { workspaceNav } from './nav';
+import { GLOBAL_NAV, workspaceNav } from './nav';
 import { NavLinks } from './NavLinks';
 
 export function MobileNav() {
@@ -24,9 +24,10 @@ export function MobileNav() {
     <>
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-bg-surface px-2 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-bg-surface px-1 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
         <Tab icon="today" label="My Day" href="/" active={pathname === '/'} />
+        <Tab icon="calendar" label="Calendar" href="/calendar" active={pathname === '/calendar'} />
         <Tab icon="tasks" label="Tasks" href="/tasks" active={pathname === '/tasks'} />
         <button
           onClick={() => setQuickAdd({ workspaceId: current?.id })}
@@ -38,7 +39,7 @@ export function MobileNav() {
           </span>
         </button>
         <Tab icon="search" label="Search" onClick={() => setPaletteOpen(true)} />
-        <Tab icon="menu" label="Menu" onClick={() => setMenuOpen(true)} active={pathname.startsWith('/w/')} />
+        <Tab icon="menu" label="Menu" onClick={() => setMenuOpen(true)} active={pathname.startsWith('/w/') || pathname === '/goals'} />
       </nav>
 
       {menuOpen && (
@@ -51,6 +52,8 @@ export function MobileNav() {
               </button>
             </div>
             <WorkspaceList onChoose={close} />
+            {/* The rest are in the bar at the bottom. */}
+            <NavLinks label="More" items={GLOBAL_NAV.filter((item) => item.href === '/goals')} onNavigate={close} />
             {current && (
               <div>
                 <p className="mb-1.5 px-2.5 text-2xs font-medium text-ink-tertiary">{current.name}</p>

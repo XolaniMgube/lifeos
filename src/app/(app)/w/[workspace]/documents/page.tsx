@@ -24,14 +24,6 @@ export default function DocumentsPage() {
   const setDraft = useUi((s) => s.setDraft);
   const [query, setQuery] = useState('');
 
-  if (!workspace.hasDocuments) {
-    return (
-      <Page>
-        <div className="card"><Empty title="Documents are not set up in the database yet." /></div>
-      </Page>
-    );
-  }
-
   const q = query.trim().toLowerCase();
   const shown = mine
     .filter((d) => !q || `${d.name} ${d.category ?? ''} ${d.body}`.toLowerCase().includes(q))

@@ -3,7 +3,7 @@
 // Field controls shared by quick add and the task panel.
 
 import { useMemo } from 'react';
-import { PRIORITIES, PRIORITY_LABEL } from '@/lib/tasks';
+import { ESTIMATES, formatMinutes, PRIORITIES, PRIORITY_LABEL } from '@/lib/tasks';
 import type { Project } from '@/lib/projects';
 import { areaNoun, personName } from '@/lib/workspaces';
 import { useWritableWorkspaces } from '@/hooks/useWorkspaces';
@@ -16,6 +16,18 @@ export function PrioritySelect({ id, value, onChange, disabled }: Common & { val
     <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as TaskPriority)} className="field">
       {PRIORITIES.map((p) => (
         <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>
+      ))}
+    </select>
+  );
+}
+
+export function EstimateSelect({ id, value, onChange, disabled }: Common & { value?: number; onChange: (minutes: number | undefined) => void }) {
+  const options = value && !ESTIMATES.includes(value) ? [...ESTIMATES, value].sort((a, b) => a - b) : ESTIMATES;
+  return (
+    <select id={id} value={value ?? ''} disabled={disabled} onChange={(e) => onChange(Number(e.target.value) || undefined)} className="field">
+      <option value="">Not set</option>
+      {options.map((minutes) => (
+        <option key={minutes} value={minutes}>{formatMinutes(minutes)}</option>
       ))}
     </select>
   );

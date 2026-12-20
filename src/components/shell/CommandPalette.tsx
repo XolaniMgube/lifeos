@@ -25,6 +25,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const href = useWorkspaceHref();
   const openTask = useUi((s) => s.openTask);
   const setQuickAdd = useUi((s) => s.setQuickAdd);
+  const setOpenEvent = useUi((s) => s.setOpenEvent);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const q = query.trim().toLowerCase();
@@ -78,8 +79,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         label: q ? `New task: “${query.trim()}”` : 'New task',
         run: () => setQuickAdd({ title: query.trim(), workspaceId: current?.id }),
       },
+      {
+        key: 'create-event',
+        icon: 'calendar' as const,
+        label: q ? `New meeting or blocked time: “${query.trim()}”` : 'New meeting or blocked time',
+        run: () => setOpenEvent({ title: query.trim() || undefined, workspaceId: current?.id }),
+      },
     ];
-  }, [q, query, tasks, projects, clients, leads, documents, workspaces, pages, href, router, openTask, setQuickAdd, current?.id]);
+  }, [q, query, tasks, projects, clients, leads, documents, workspaces, pages, href, router, openTask, setQuickAdd, setOpenEvent, current?.id]);
 
   function choose(result: Result) {
     onClose();

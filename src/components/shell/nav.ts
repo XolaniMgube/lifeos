@@ -7,7 +7,9 @@ export type NavItem = { href: string; label: string; icon: IconName; exact?: boo
 
 export const GLOBAL_NAV: NavItem[] = [
   { href: '/', label: 'My Day', icon: 'today' },
+  { href: '/calendar', label: 'Calendar', icon: 'calendar' },
   { href: '/tasks', label: 'All my tasks', icon: 'tasks' },
+  { href: '/goals', label: 'Goals and routines', icon: 'goals' },
 ];
 
 /** Only lists screens that exist. Add an entry when its module ships. */
@@ -19,9 +21,8 @@ export function workspaceNav(workspace: Workspace, base: string): NavItem[] {
     ...(workspace.hasClients ? [{ href: `${base}/clients`, label: 'Clients', icon: 'clients' } as const] : []),
     ...(workspace.hasClients ? [{ href: `${base}/leads`, label: 'Leads', icon: 'leads' } as const] : []),
     ...(workspace.hasClients && workspace.canSeeMoney ? [{ href: `${base}/money`, label: 'Money', icon: 'money' } as const] : []),
-    ...(workspace.hasDocuments ? [{ href: `${base}/documents`, label: 'Documents', icon: 'documents' } as const] : []),
+    { href: `${base}/documents`, label: 'Documents', icon: 'documents' },
     { href: `${base}/areas`, label: areaNoun(workspace.kind).many, icon: 'areas' },
-    ...(workspace.isDefault && features.goals ? [{ href: '/goals', label: 'Goals', icon: 'goals' } as const] : []),
     ...(workspace.isDefault && features.gym ? [{ href: '/gym', label: 'Training', icon: 'training' } as const] : []),
     { href: `${base}/settings`, label: 'Settings', icon: 'settings' },
   ];

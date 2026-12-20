@@ -6,7 +6,7 @@ import { BILLING_LABEL, formatMoney, monthlyCost, type RunningCost } from '@/lib
 import type { Workspace } from '@/lib/workspaces';
 import { removeCost, saveCost } from '@/store/actions';
 import { useStore } from '@/store/useStore';
-import { EditPanel } from './EditPanel';
+import { EditPanel } from '@/components/ui/EditPanel';
 
 const AMOUNT_LABEL = { monthly: 'Cost a month (R)', annual: 'Cost a year (R)', usage: 'Usual cost a month (R)' };
 

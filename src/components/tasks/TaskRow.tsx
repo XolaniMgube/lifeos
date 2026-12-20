@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 import { WorkspaceLabel } from '@/components/workspace/WorkspaceMark';
 import { useRole } from '@/hooks/useWorkspaces';
 import { formatDue, localDate } from '@/lib/dates';
+import { formatMinutes } from '@/lib/tasks';
 import { hasRole, personName } from '@/lib/workspaces';
 import { quickEdit } from '@/store/actions';
 import { useStore, type Task } from '@/store/useStore';
@@ -70,6 +71,14 @@ export function TaskRow({ task, showWorkspace = false, hideProject = false, comp
             <>
               <Icon name="flag" size={15} />
               <span className="sr-only">High priority</span>
+            </>
+          )}
+        </span>
+        <span className={`whitespace-nowrap text-xs tabular-nums text-ink-tertiary empty:hidden ${compact ? '' : 'xl:w-12 xl:text-right xl:empty:block'}`} title={isOpen && task.estimateMinutes ? 'Time needed' : undefined}>
+          {isOpen && task.estimateMinutes && (
+            <>
+              <span className="sr-only">Needs </span>
+              {formatMinutes(task.estimateMinutes)}
             </>
           )}
         </span>

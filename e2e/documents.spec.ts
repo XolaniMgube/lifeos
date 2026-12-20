@@ -97,18 +97,3 @@ test('a viewer reads; printing shows only the document', async ({ page }) => {
   await expect(sidebar(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Print or PDF' })).toBeHidden();
 });
-
-test('the app still works on a database without documents', async ({ page }) => {
-  const email = await newUser('Older');
-  await withDocument(email);
-  // What a hosted database answers before the migration is applied.
-  await page.route('**/rest/v1/documents*', (route) =>
-    route.fulfill({ status: 404, json: { code: 'PGRST205', message: "Could not find the table 'public.documents' in the schema cache" } })
-  );
-  await signIn(page, email);
-  await page.goto('/w/lumina-cube');
-  await expect(page.getByRole('link', { name: 'Departments' }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Documents' })).toHaveCount(0);
-  await page.goto('/w/lumina-cube/documents');
-  await expect(page.getByText('Documents are not set up in the database yet')).toBeVisible();
-});

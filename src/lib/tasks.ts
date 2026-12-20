@@ -13,6 +13,21 @@ export function compareTasks(a: Task, b: Task): number {
   );
 }
 
+export const ESTIMATES = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 720, 960, 1440];
+
+/** "45m", "2h" or "1h 30m". */
+export function formatMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && `${hours}h`, rest && `${rest}m`].filter(Boolean).join(' ');
+}
+
+/** The time all these tasks need together, and how many do not say. */
+export function totalEstimate(tasks: Task[]) {
+  const known = tasks.filter((t) => t.estimateMinutes);
+  return { minutes: known.reduce((sum, t) => sum + t.estimateMinutes!, 0), missing: tasks.length - known.length };
+}
+
 /** Mine means assigned to me, or written by me and assigned to nobody. */
 export function isMine(task: Task, userId: string | null): boolean {
   return task.assigneeId ? task.assigneeId === userId : task.userId === userId;

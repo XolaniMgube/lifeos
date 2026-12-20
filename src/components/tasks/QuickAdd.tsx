@@ -8,7 +8,7 @@ import { localDate } from '@/lib/dates';
 import { createTask } from '@/store/actions';
 import type { TaskPriority } from '@/store/useStore';
 import type { QuickAddDefaults } from '@/store/useUi';
-import { AreaSelect, AssigneeSelect, PrioritySelect, ProjectSelect, useAreaLabel, useAssignable, useProjectOptions, WorkspaceSelect } from './TaskFields';
+import { AreaSelect, AssigneeSelect, EstimateSelect, PrioritySelect, ProjectSelect, useAreaLabel, useAssignable, useProjectOptions, WorkspaceSelect } from './TaskFields';
 
 /** Only a title is required. Everything else has a default or sits under "More". */
 export function QuickAdd({ defaults, onClose }: { defaults: QuickAddDefaults; onClose: () => void }) {
@@ -22,6 +22,7 @@ export function QuickAdd({ defaults, onClose }: { defaults: QuickAddDefaults; on
   const [areaId, setAreaId] = useState<string>();
   const [projectId, setProjectId] = useState<string>();
   const [assigneeId, setAssigneeId] = useState<string>();
+  const [estimateMinutes, setEstimate] = useState<number>();
   const [notes, setNotes] = useState('');
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,6 +42,7 @@ export function QuickAdd({ defaults, onClose }: { defaults: QuickAddDefaults; on
       areaId,
       ...(projectId && { projectId }),
       assigneeId,
+      ...(estimateMinutes && { estimateMinutes }),
       notes: notes.trim() || undefined,
     });
     setBusy(false);
@@ -95,12 +97,18 @@ export function QuickAdd({ defaults, onClose }: { defaults: QuickAddDefaults; on
               <PrioritySelect id="qa-priority" value={priority} onChange={setPriority} />
             </div>
           </div>
-          {projects.length > 0 && (
+          <div className={`grid gap-3 ${projects.length > 0 ? 'grid-cols-2' : ''}`}>
             <div>
-              <label htmlFor="qa-project" className="label">Project</label>
-              <ProjectSelect id="qa-project" options={projects} value={projectId} onChange={setProjectId} />
+              <label htmlFor="qa-estimate" className="label">Time needed</label>
+              <EstimateSelect id="qa-estimate" value={estimateMinutes} onChange={setEstimate} />
             </div>
-          )}
+            {projects.length > 0 && (
+              <div>
+                <label htmlFor="qa-project" className="label">Project</label>
+                <ProjectSelect id="qa-project" options={projects} value={projectId} onChange={setProjectId} />
+              </div>
+            )}
+          </div>
           {more ? (
             <div className="space-y-3">
               <div className={`grid gap-3 ${people.length ? 'sm:grid-cols-2' : ''}`}>
